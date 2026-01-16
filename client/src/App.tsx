@@ -4,13 +4,20 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
+import StartGame from "@/pages/start-game";
+import Dashboard from "@/pages/dashboard";
+import Policies from "@/pages/policies";
+import Parliament from "@/pages/parliament";
+import Polls from "@/pages/polls";
 
 function Router() {
   return (
     <Switch>
-      {/* Add pages below */}
-      {/* <Route path="/" component={Home}/> */}
-      {/* Fallback to 404 */}
+      <Route path="/" component={StartGame} />
+      <Route path="/game/:id" component={Dashboard} />
+      <Route path="/game/:id/policies" component={Policies} />
+      <Route path="/game/:id/parliament" component={Parliament} />
+      <Route path="/game/:id/polls" component={Polls} />
       <Route component={NotFound} />
     </Switch>
   );
