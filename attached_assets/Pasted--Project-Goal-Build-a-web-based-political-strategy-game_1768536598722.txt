@@ -1,0 +1,80 @@
+ Project Goal
+Build a web-based political strategy game where the player controls a political party, enacts policy, manages public opinion, and competes in elections.
+The game should run entirely in the browser using standard web technologies.
+
+ Core Gameplay Loop
+The game is turn-based
+Each turn represents 6 months
+The player advances time by clicking a “Next Turn” button
+Elections occur every 8 turns (4 years)
+
+ Parties
+On game start, the player chooses one of three political parties
+Generate three distinct parties, each with:
+Name
+Ideological profile (e.g. progressive, conservative, centrist)
+Core policy preferences
+Base voter support
+The two strongest parties should be treated as the main competing parties for polling and elections
+
+ Polling & Elections
+Display a live-updating line chart showing polling levels for the two main parties over time
+Polling values:
+Range from 0–100%
+Always sum to 100% between the two main parties
+Every 8 turns:
+Run an election
+Parliamentary seat share is calculated directly from current polling
+Store the resulting parliament composition for future votes
+
+ Parliament & Voting
+Parliament is divided by percentage of seats held by each party
+When legislation is proposed:
+Each party votes as a bloc
+Parties vote YES if the policy aligns with their ideology
+Parties vote NO otherwise
+Legislation passes if >50% of parliament votes YES
+
+ Policy System
+Include a Policy tab
+Policies are adjusted using sliders
+Each policy has:
+A numeric range (e.g. 0–100)
+An ideological “direction” (left/right, progressive/conservative, etc.)
+Adjusting a slider:
+Proposes a piece of legislation
+The legislation is voted on during the next turn
+
+ Public Opinion & Popularity
+Create a system to determine public reaction to legislation:
+Each policy has:
+A “public preference” value
+A popularity curve (moderate changes are more popular than extremes)
+After a vote:
+Polling changes based on:
+Whether the legislation passed or failed
+Whether each party supported or opposed it
+How popular the policy is with the public
+Parties gain or lose polling support depending on:
+Alignment with public opinion
+Perceived effectiveness of governance
+
+ UI Requirements
+Tabs or sections for:
+Polling & Charts
+Policy Adjustment
+Parliament Overview
+A Next Turn button that clearly advances time
+The polling chart should animate or update each turn
+
+ State Management
+Track:
+Current turn number
+Current date or year
+Polling history
+Active legislation
+Parliament seat distribution
+Party ideologies and positions
+ Asthetics
+Don’t make the UI too overstimulating, but add features that make it attractive
+
