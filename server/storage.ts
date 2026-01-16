@@ -93,7 +93,7 @@ export class DatabaseStorage implements IStorage {
         type: p.type,
         currentValue: p.val,
         proposedValue: p.val,
-        publicPreference: 50 + (Math.random() * 20 - 10), // Randomize slightly
+        publicPreference: Math.round(50 + (Math.random() * 20 - 10)), // Randomize slightly
       }).returning();
       createdPolicies.push(poly);
     }
