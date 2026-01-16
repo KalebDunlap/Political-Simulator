@@ -139,7 +139,7 @@ export async function registerRoutes(
     const updatedGame = await storage.updateGameTurn(gameId, nextTurn);
     
     // Return new state
-    const newEvents = await db.select().from(events).where(and(eq(events.gameId, gameId), eq(events.turn, nextTurn)));
+    const newEvents = await storage.getEventsByTurn(gameId, nextTurn);
     
     res.json({
       game: updatedGame,

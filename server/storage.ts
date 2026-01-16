@@ -25,6 +25,7 @@ export interface IStorage {
   // Events & History
   createPoll(gameId: number, turn: number, results: Record<string, number>): Promise<Poll>;
   createEvent(gameId: number, turn: number, message: string, type: string): Promise<GameEvent>;
+  getEventsByTurn(gameId: number, turn: number): Promise<GameEvent[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -196,6 +197,10 @@ export class DatabaseStorage implements IStorage {
       type,
     }).returning();
     return event;
+  }
+
+  async getEventsByTurn(gameId: number, turn: number): Promise<GameEvent[]> {
+    return await db.select().from(events).where(and(eq(events.gameId, gameId), eq(events.turn, turn)));
   }
 }
 
