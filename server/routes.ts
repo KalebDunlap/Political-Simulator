@@ -142,6 +142,23 @@ export async function registerRoutes(
     const currentPolicies = await storage.getPolicies(gameId);
     const playerParty = parties.find(p => p.isPlayer)!;
     
+    // Policy Effects on Indicators
+    const taxRate = currentPolicies.find(p => p.name === "Tax Rate")?.currentValue || 30;
+    const healthcare = currentPolicies.find(p => p.name === "Public Healthcare")?.currentValue || 50;
+    const environment = currentPolicies.find(p => p.name === "Environmental Regs")?.currentValue || 40;
+    const education = currentPolicies.find(p => p.name === "Education")?.currentValue || 70;
+
+    // Update Indicators
+    const newGdp = Math.min(100, Math.max(0, game.gdp + (taxRate < 40 ? 1 : -1)));
+    const newHappiness = Math.min(100, Math.max(0, game.happiness + (healthcare > 60 ? 1 : -1) + (taxRate < 30 ? 1 : -1)));
+    const newCrime = Math.min(100, Math.max(0, game.crime + (game.happiness < 40 ? 1 : -1)));
+    
+    await db.update(games).set({ 
+      gdp: newGdp, 
+      happiness: newHappiness, 
+      crime: newCrime 
+    }).where(eq(games.id, gameId));
+
     const totalDiff = currentPolicies.reduce((acc, p) => acc + Math.abs(p.currentValue - p.publicPreference), 0);
     const avgDiff = totalDiff / currentPolicies.length;
 

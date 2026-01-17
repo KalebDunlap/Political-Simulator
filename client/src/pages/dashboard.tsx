@@ -5,7 +5,10 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Users, TrendingUp, Vote, AlertCircle, Calendar, Plus, Minus } from "lucide-react";
+import { 
+  Users, TrendingUp, Vote, AlertCircle, Calendar, Plus, Minus,
+  BarChart3, ShieldAlert, Heart, Briefcase, GraduationCap
+} from "lucide-react";
 import {
   LineChart,
   Line,
@@ -43,7 +46,6 @@ export default function Dashboard() {
   const playerParty = parties.find(p => p.isPlayer);
   const rulingParty = parties.reduce((prev, current) => (prev.currentSeats > current.currentSeats) ? prev : current);
   
-  // Prepare chart data (last 10 turns)
   const chartData = [...polls].reverse().slice(-10).map(poll => {
     const results = poll.results as Record<string, number>;
     return {
@@ -67,6 +69,14 @@ export default function Dashboard() {
     
     updateIdeology.mutate({ gameId, partyId: playerParty.id, ideology: updates });
   };
+
+  const indicators = [
+    { label: "GDP/Economy", value: `${game.gdp}%`, icon: BarChart3, color: "text-blue-600" },
+    { label: "Happiness", value: `${game.happiness}%`, icon: Heart, color: "text-red-600" },
+    { label: "Employment", value: `${game.employment}%`, icon: Briefcase, color: "text-green-600" },
+    { label: "Crime Rate", value: `${game.crime}%`, icon: ShieldAlert, color: "text-orange-600" },
+    { label: "Education", value: `${game.education}%`, icon: GraduationCap, color: "text-purple-600" },
+  ];
 
   return (
     <Layout 
@@ -102,50 +112,43 @@ export default function Dashboard() {
         </Card>
 
         <Card className="p-6 bg-white border-slate-100 shadow-sm rounded-xl">
-          <div className="flex justify-between items-start mb-4">
-            <div className="flex-1">
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Economic Ideology</p>
-              <div className="flex items-center gap-2 mt-1">
-                <h3 className="text-2xl font-serif font-bold text-slate-900">{playerParty?.ideologyEconomic}</h3>
-                <div className="flex gap-1 ml-auto">
-                  <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => handleUpdateIdeology('economic', -5)}>
-                    <Minus className="h-3 w-3" />
-                  </Button>
-                  <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => handleUpdateIdeology('economic', 5)}>
-                    <Plus className="h-3 w-3" />
-                  </Button>
-                </div>
+          <div className="flex-1">
+            <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Economic Ideology</p>
+            <div className="flex items-center gap-2 mt-1">
+              <h3 className="text-2xl font-serif font-bold text-slate-900">{playerParty?.ideologyEconomic}</h3>
+              <div className="flex gap-1 ml-auto">
+                <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => handleUpdateIdeology('economic', -5)}>
+                  <Minus className="h-3 w-3" />
+                </Button>
+                <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => handleUpdateIdeology('economic', 5)}>
+                  <Plus className="h-3 w-3" />
+                </Button>
               </div>
-              <p className="text-[10px] text-slate-400 mt-1">Left (-100) to Right (100)</p>
             </div>
           </div>
         </Card>
 
         <Card className="p-6 bg-white border-slate-100 shadow-sm rounded-xl">
-          <div className="flex justify-between items-start mb-4">
-            <div className="flex-1">
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Social Ideology</p>
-              <div className="flex items-center gap-2 mt-1">
-                <h3 className="text-2xl font-serif font-bold text-slate-900">{playerParty?.ideologySocial}</h3>
-                <div className="flex gap-1 ml-auto">
-                  <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => handleUpdateIdeology('social', -5)}>
-                    <Minus className="h-3 w-3" />
-                  </Button>
-                  <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => handleUpdateIdeology('social', 5)}>
-                    <Plus className="h-3 w-3" />
-                  </Button>
-                </div>
+          <div className="flex-1">
+            <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Social Ideology</p>
+            <div className="flex items-center gap-2 mt-1">
+              <h3 className="text-2xl font-serif font-bold text-slate-900">{playerParty?.ideologySocial}</h3>
+              <div className="flex gap-1 ml-auto">
+                <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => handleUpdateIdeology('social', -5)}>
+                  <Minus className="h-3 w-3" />
+                </Button>
+                <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => handleUpdateIdeology('social', 5)}>
+                  <Plus className="h-3 w-3" />
+                </Button>
               </div>
-              <p className="text-[10px] text-slate-400 mt-1">Prog (-100) to Cons (100)</p>
             </div>
           </div>
         </Card>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Main Chart */}
-        <div className="lg:col-span-2">
-          <Card className="h-full border-slate-200 shadow-sm">
+        <div className="lg:col-span-2 space-y-8">
+          <Card className="border-slate-200 shadow-sm">
             <CardHeader>
               <CardTitle className="font-serif text-xl">Polling Trends</CardTitle>
             </CardHeader>
@@ -173,9 +176,22 @@ export default function Dashboard() {
               </ResponsiveContainer>
             </CardContent>
           </Card>
+
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+            {indicators.map((ind) => (
+              <Card key={ind.label} className="p-4 bg-white border-slate-100 shadow-sm rounded-xl">
+                <div className="flex flex-col items-center text-center gap-2">
+                  <ind.icon className={`w-5 h-5 ${ind.color}`} />
+                  <div>
+                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-tight">{ind.label}</p>
+                    <p className="text-lg font-serif font-bold text-slate-900">{ind.value}</p>
+                  </div>
+                </div>
+              </Card>
+            ))}
+          </div>
         </div>
 
-        {/* Events Feed */}
         <div className="lg:col-span-1">
           <Card className="h-full border-slate-200 shadow-sm bg-white">
             <CardHeader className="pb-3 border-b border-slate-100">
@@ -185,26 +201,29 @@ export default function Dashboard() {
               </CardTitle>
             </CardHeader>
             <CardContent className="p-0">
-              <div className="divide-y divide-slate-100 h-[350px] overflow-y-auto">
-                {events.map((event) => (
-                  <div key={event.id} className="p-4 hover:bg-slate-50 transition-colors">
-                    <div className="flex items-center gap-2 mb-1">
-                      <Badge variant="outline" className="text-[10px] uppercase font-bold tracking-wider">
-                        {event.type}
-                      </Badge>
-                      <span className="text-xs text-slate-400 font-medium">Turn {event.turn}</span>
+              <div className="divide-y divide-slate-100 h-[450px] overflow-y-auto">
+                {events.map((event) => {
+                  let bgColor = "bg-white";
+                  if (event.type === 'legislation') {
+                    bgColor = event.message.includes("passed") ? "bg-green-50/50" : "bg-red-50/50";
+                  } else if (event.type === 'news') {
+                    bgColor = "bg-slate-50";
+                  }
+
+                  return (
+                    <div key={event.id} className={`p-4 hover:brightness-95 transition-all ${bgColor}`}>
+                      <div className="flex items-center gap-2 mb-1">
+                        <Badge variant="outline" className="text-[10px] uppercase font-bold tracking-wider">
+                          {event.type}
+                        </Badge>
+                        <span className="text-xs text-slate-400 font-medium">Turn {event.turn}</span>
+                      </div>
+                      <p className="text-sm text-slate-700 leading-relaxed font-medium">
+                        {event.message}
+                      </p>
                     </div>
-                    <p className="text-sm text-slate-700 leading-relaxed font-medium">
-                      {event.message}
-                    </p>
-                  </div>
-                ))}
-                {events.length === 0 && (
-                  <div className="p-8 text-center text-slate-400">
-                    <Calendar className="w-8 h-8 mx-auto mb-2 opacity-20" />
-                    <p>No events recorded yet.</p>
-                  </div>
-                )}
+                  );
+                })}
               </div>
             </CardContent>
           </Card>
