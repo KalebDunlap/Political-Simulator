@@ -77,24 +77,67 @@ export async function registerRoutes(
     const isElectionTurn = nextTurn % 8 === 0;
 
     // 1. Process AI Proposals
-    const nextProposeTurn = game.currentTurn % 4 === 0; // Simplified logic for demo
+    const nextProposeTurn = game.currentTurn % Math.floor(Math.random() * 4 + 3) === 0;
     if (nextProposeTurn) {
       const aiParties = parties.filter(p => !p.isPlayer);
       for (const p of aiParties) {
-        const randomPolicy = policies[Math.floor(Math.random() * policies.length)];
-        let proposal = randomPolicy.currentValue;
-        if (randomPolicy.type === 'economic') {
-          if (p.ideologyEconomic > 0 && proposal < 80) proposal += 10;
-          else if (p.ideologyEconomic < 0 && proposal > 20) proposal -= 10;
-        } else {
-          if (p.ideologySocial > 0 && proposal < 80) proposal += 10;
-          else if (p.ideologySocial < 0 && proposal > 20) proposal -= 10;
-        }
-        
-        if (proposal !== randomPolicy.currentValue) {
-          await storage.updatePolicyProposal(randomPolicy.id, proposal, p.id);
+        // Filter policies that aren't already aligned
+        const eligiblePolicies = policies.filter(poly => {
+          if (poly.type === 'economic') {
+            return (p.ideologyEconomic > 20 && poly.currentValue < 80) || (p.ideologyEconomic < -20 && poly.currentValue > 20);
+          } else {
+            return (p.ideologySocial > 20 && poly.currentValue < 80) || (p.ideologySocial < -20 && poly.currentValue > 20);
+          }
+        });
+
+        if (eligiblePolicies.length > 0) {
+          const randomPolicy = eligiblePolicies[Math.floor(Math.random() * eligiblePolicies.length)];
+          let proposal = randomPolicy.currentValue;
+          if (randomPolicy.type === 'economic') {
+            if (p.ideologyEconomic > 0) proposal = Math.min(100, proposal + 15);
+            else proposal = Math.max(0, proposal - 15);
+          } else {
+            if (p.ideologySocial > 0) proposal = Math.min(100, proposal + 15);
+            else proposal = Math.max(0, proposal - 15);
+          }
+          
+          if (proposal !== randomPolicy.currentValue) {
+            await storage.updatePolicyProposal(randomPolicy.id, proposal, p.id);
+          }
         }
       }
+    }
+
+    // Random Pop-up Events
+    const isEventTurn = game.currentTurn % Math.floor(Math.random() * 3 + 3) === 0;
+    if (isEventTurn && !game.pendingDecision) {
+      const randomEvents = [
+        {
+          title: "Economic Crisis Looms",
+          message: "Global markets are in turmoil. Economists suggest immediate stimulus to prevent a recession.",
+          options: [
+            { id: 1, text: "Bail out major industries", effects: { gdp: 5, happiness: -5, support: 5 } },
+            { id: 2, text: "Let markets correct themselves", effects: { gdp: -10, happiness: -10, support: -10 } }
+          ]
+        },
+        {
+          title: "Social Unrest",
+          message: "Protests have broken out in the capital over rising living costs. How should the government respond?",
+          options: [
+            { id: 1, text: "Increase social spending", effects: { gdp: -5, happiness: 10, support: 10 } },
+            { id: 2, text: "Deploy more police forces", effects: { crime: -10, happiness: -15, support: -5 } }
+          ]
+        }
+      ];
+
+      const event = randomEvents[Math.floor(Math.random() * randomEvents.length)];
+      await db.update(games).set({ pendingDecision: event }).where(eq(games.id, gameId));
+      
+      return res.json({
+        game: { ...game, pendingDecision: event },
+        events: await storage.getEventsByTurn(gameId, currentTurn),
+        decisionRequired: true
+      });
     }
 
     // 2. Process Legislation (Voting)
@@ -143,20 +186,27 @@ export async function registerRoutes(
     const playerParty = parties.find(p => p.isPlayer)!;
     
     // Policy Effects on Indicators
-    const taxRate = currentPolicies.find(p => p.name === "Tax Rate")?.currentValue || 30;
-    const healthcare = currentPolicies.find(p => p.name === "Public Healthcare")?.currentValue || 50;
-    const environment = currentPolicies.find(p => p.name === "Environmental Regs")?.currentValue || 40;
-    const education = currentPolicies.find(p => p.name === "Education")?.currentValue || 70;
+    const taxRate = currentPolicies.find(p => p.name === "Tax Rate")?.currentValue ?? 30;
+    const healthcare = currentPolicies.find(p => p.name === "Public Healthcare")?.currentValue ?? 50;
+    const environment = currentPolicies.find(p => p.name === "Environmental Regs")?.currentValue ?? 40;
+    const education = currentPolicies.find(p => p.name === "Education Subsidies")?.currentValue ?? 70;
+    const welfare = currentPolicies.find(p => p.name === "Welfare")?.currentValue ?? 40;
+    const military = currentPolicies.find(p => p.name === "Military Strength")?.currentValue ?? 50;
+    const crimeRate = currentPolicies.find(p => p.name === "Law Enforcement")?.currentValue ?? 50;
 
-    // Update Indicators
-    const newGdp = Math.min(100, Math.max(0, game.gdp + (taxRate < 40 ? 1 : -1)));
-    const newHappiness = Math.min(100, Math.max(0, game.happiness + (healthcare > 60 ? 1 : -1) + (taxRate < 30 ? 1 : -1)));
-    const newCrime = Math.min(100, Math.max(0, game.crime + (game.happiness < 40 ? 1 : -1)));
+    // Update Indicators with stronger effects
+    const newGdp = Math.min(100, Math.max(0, game.gdp + (taxRate < 35 ? 2 : -2) + (military > 60 ? 1 : 0)));
+    const newHappiness = Math.min(100, Math.max(0, game.happiness + (healthcare > 60 ? 2 : -2) + (welfare > 60 ? 2 : -2) + (taxRate < 25 ? 2 : -1)));
+    const newCrime = Math.min(100, Math.max(0, game.crime + (crimeRate > 60 ? -3 : 2) + (game.happiness < 40 ? 2 : -1)));
+    const newEmployment = Math.min(100, Math.max(0, game.employment + (newGdp > 60 ? 1 : -1) - (taxRate > 70 ? 2 : 0)));
+    const newEducation = Math.min(100, Math.max(0, game.education + (education > 60 ? 2 : -2)));
     
     await storage.updateGameIndicators(gameId, { 
       gdp: newGdp, 
       happiness: newHappiness, 
-      crime: newCrime 
+      crime: newCrime,
+      employment: newEmployment,
+      education: newEducation
     });
 
     const totalDiff = currentPolicies.reduce((acc, p) => acc + Math.abs(p.currentValue - p.publicPreference), 0);
@@ -224,6 +274,37 @@ export async function registerRoutes(
       game: updatedGame,
       events: newEvents
     });
+  });
+
+  // Handle Decision
+  app.post("/api/games/:id/decision", async (req, res) => {
+    const gameId = parseInt(req.params.id);
+    const { optionId } = req.body;
+    const gameState = await storage.getGame(gameId);
+    if (!gameState || !gameState.game.pendingDecision) return res.status(404).send();
+
+    const decision = gameState.game.pendingDecision as any;
+    const option = decision.options.find((o: any) => o.id === optionId);
+    if (!option) return res.status(400).send();
+
+    const { gdp, happiness, crime, employment, education } = gameState.game;
+    await storage.updateGameIndicators(gameId, {
+      gdp: Math.min(100, Math.max(0, gdp + (option.effects.gdp || 0))),
+      happiness: Math.min(100, Math.max(0, happiness + (option.effects.happiness || 0))),
+      crime: Math.min(100, Math.max(0, crime + (option.effects.crime || 0))),
+      employment: Math.min(100, Math.max(0, employment + (option.effects.employment || 0))),
+      education: Math.min(100, Math.max(0, education + (option.effects.education || 0)))
+    });
+
+    if (option.effects.support) {
+      const p = gameState.parties.find(party => party.isPlayer);
+      if (p) await storage.updatePartySupport(p.id, Math.min(100, Math.max(0, p.baseSupport + option.effects.support)));
+    }
+
+    await db.update(games).set({ pendingDecision: null }).where(eq(games.id, gameId));
+    await storage.createEvent(gameId, gameState.game.currentTurn, `DECISION: ${decision.title} - ${option.text}`, 'news');
+
+    res.json({ success: true });
   });
 
   return httpServer;

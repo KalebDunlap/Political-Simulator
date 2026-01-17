@@ -22,7 +22,7 @@ export interface IStorage {
   updatePartySeats(id: number, seats: number): Promise<void>;
   updatePartySupport(id: number, support: number): Promise<void>;
   updatePartyIdeology(id: number, economic: number, social: number): Promise<Party>;
-  updateGameIndicators(id: number, indicators: { gdp: number, happiness: number, crime: number }): Promise<void>;
+  updateGameIndicators(id: number, indicators: { gdp: number, happiness: number, crime: number, employment: number, education: number }): Promise<void>;
   
   // Events & History
   createPoll(gameId: number, turn: number, results: Record<string, number>): Promise<Poll>;
@@ -84,9 +84,14 @@ export class DatabaseStorage implements IStorage {
     const initialPolicies = [
       { name: "Tax Rate", type: "economic", desc: "General income tax level", val: 30 },
       { name: "Public Healthcare", type: "economic", desc: "Funding for public health", val: 50 },
+      { name: "Welfare", type: "economic", desc: "Social safety net and unemployment benefits", val: 40 },
       { name: "Environmental Regs", type: "economic", desc: "Strictness of environmental laws", val: 40 },
       { name: "Civil Liberties", type: "social", desc: "Freedom of speech and assembly protections", val: 70 },
       { name: "Immigration Control", type: "social", desc: "Strictness of border control", val: 50 },
+      { name: "Law Enforcement", type: "social", desc: "Funding and powers of police", val: 50 },
+      { name: "Gay Rights", type: "social", desc: "Legal protections and marriage equality", val: 60 },
+      { name: "Education Subsidies", type: "social", desc: "Government funding for schools and universities", val: 70 },
+      { name: "Military Strength", type: "defense", desc: "Spending on defense and armed forces", val: 50 },
     ];
 
     const createdPolicies: Policy[] = [];
@@ -217,7 +222,7 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(events).where(and(eq(events.gameId, gameId), eq(events.turn, turn)));
   }
 
-  async updateGameIndicators(id: number, indicators: { gdp: number, happiness: number, crime: number }): Promise<void> {
+  async updateGameIndicators(id: number, indicators: { gdp: number, happiness: number, crime: number, employment: number, education: number }): Promise<void> {
     await db.update(games)
       .set(indicators)
       .where(eq(games.id, id));

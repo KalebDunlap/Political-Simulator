@@ -25,6 +25,7 @@ export default function Policies() {
 
   const economicPolicies = policies.filter(p => p.type === 'economic');
   const socialPolicies = policies.filter(p => p.type === 'social');
+  const defensePolicies = policies.filter(p => p.type === 'defense');
 
   const handlePolicyChange = (policyId: number, value: number[]) => {
     updatePolicy.mutate({
@@ -39,11 +40,16 @@ export default function Policies() {
     const displayValue = isProposed ? policy.proposedValue! : policy.currentValue;
 
     const labels: Record<string, { left: string, right: string }> = {
-      "Tax Rate": { left: "Abolished", right: "Maximum Extraction" },
-      "Public Healthcare": { left: "Fully Private", right: "Universal Public" },
-      "Environmental Regs": { left: "Unregulated", right: "Zero Impact" },
-      "Civil Liberties": { left: "Totalitarian", right: "Absolute Freedom" },
-      "Immigration Control": { left: "Open Borders", right: "Closed Borders" },
+      "Tax Rate": { left: "Maximum Extraction", right: "Abolished" },
+      "Public Healthcare": { left: "Universal Public", right: "Fully Private" },
+      "Environmental Regs": { left: "Zero Impact", right: "Unregulated" },
+      "Civil Liberties": { left: "Absolute Freedom", right: "Totalitarian" },
+      "Immigration Control": { left: "Closed Borders", right: "Open Borders" },
+      "Welfare": { left: "Universal Basic Income", right: "No Social Safety Net" },
+      "Law Enforcement": { left: "Abolished/Reformed", right: "Police State" },
+      "Gay Rights": { left: "Full Equality", right: "Criminalized" },
+      "Education Subsidies": { left: "Free Education", right: "Fully Private" },
+      "Military Strength": { left: "Global Superpower", right: "Pacifist/Disarmed" },
     };
 
     const label = labels[policy.name] || { left: "Minimum", right: "Maximum" };
@@ -133,6 +139,17 @@ export default function Policies() {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {socialPolicies.map(policy => (
+              <PolicyCard key={policy.id} policy={policy} />
+            ))}
+          </div>
+        </div>
+        <div className="space-y-6">
+          <div className="flex items-center gap-4">
+            <h3 className="text-xl font-bold text-slate-800">Defense & Security Policy</h3>
+            <Separator className="flex-1" />
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {defensePolicies.map(policy => (
               <PolicyCard key={policy.id} policy={policy} />
             ))}
           </div>
