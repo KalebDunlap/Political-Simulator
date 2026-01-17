@@ -77,22 +77,23 @@ export async function registerRoutes(
     const isElectionTurn = nextTurn % 8 === 0;
 
     // 1. Process AI Proposals
-    // Each AI party proposes one change
-    const aiParties = parties.filter(p => !p.isPlayer);
-    for (const p of aiParties) {
-      const randomPolicy = policies[Math.floor(Math.random() * policies.length)];
-      // Propose a value that fits their ideology
-      // economic: -100 (left) to 100 (right)
-      // policy: higher = right/conservative
-      let proposal = randomPolicy.currentValue;
-      if (randomPolicy.type === 'economic') {
-        proposal = p.ideologyEconomic > 0 ? Math.min(100, proposal + 10) : Math.max(0, proposal - 10);
-      } else {
-        proposal = p.ideologySocial > 0 ? Math.min(100, proposal + 10) : Math.max(0, proposal - 10);
-      }
-      
-      if (proposal !== randomPolicy.currentValue) {
-        await storage.updatePolicyProposal(randomPolicy.id, proposal, p.id);
+    const nextProposeTurn = game.currentTurn % 4 === 0; // Simplified logic for demo
+    if (nextProposeTurn) {
+      const aiParties = parties.filter(p => !p.isPlayer);
+      for (const p of aiParties) {
+        const randomPolicy = policies[Math.floor(Math.random() * policies.length)];
+        let proposal = randomPolicy.currentValue;
+        if (randomPolicy.type === 'economic') {
+          if (p.ideologyEconomic > 0 && proposal < 80) proposal += 10;
+          else if (p.ideologyEconomic < 0 && proposal > 20) proposal -= 10;
+        } else {
+          if (p.ideologySocial > 0 && proposal < 80) proposal += 10;
+          else if (p.ideologySocial < 0 && proposal > 20) proposal -= 10;
+        }
+        
+        if (proposal !== randomPolicy.currentValue) {
+          await storage.updatePolicyProposal(randomPolicy.id, proposal, p.id);
+        }
       }
     }
 

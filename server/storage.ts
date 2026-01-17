@@ -31,57 +31,53 @@ export interface IStorage {
 
 export class DatabaseStorage implements IStorage {
   async createGame(request: CreateGameRequest): Promise<FullGameState> {
-    const [game] = await db.insert(games).values({}).returning();
+    const [game] = await db.insert(games).values({
+      gdp: 100,
+      crime: 50,
+      happiness: 60,
+      employment: 95,
+      education: 70,
+    }).returning();
 
     // 1. Create Player Party
     const playerIdeologyValues = {
-      progressive: { eco: -60, soc: -60 },
-      conservative: { eco: 60, soc: 60 },
-      centrist: { eco: 0, soc: 0 },
+      progressive: { eco: -60, soc: -60, name: "Progressive Alliance", color: "#dc2626" },
+      conservative: { eco: 60, soc: 60, name: "National Union", color: "#2563eb" },
+      centrist: { eco: 0, soc: 0, name: "Democratic Bloc", color: "#fbbf24" },
     };
     const pVals = playerIdeologyValues[request.ideology];
 
     const [playerParty] = await db.insert(parties).values({
       gameId: game.id,
-      name: request.partyName,
-      color: "#2563eb", // Blue-600
+      name: request.partyName || pVals.name,
+      color: pVals.color,
       ideologyEconomic: pVals.eco,
       ideologySocial: pVals.soc,
       baseSupport: 40,
-      currentSeats: 260, // Majority
+      currentSeats: 260,
       isPlayer: true,
     }).returning();
 
     // 2. Create AI Parties
-    // Main Rival
-    const rivalNames = ["National Citizens Party", "Liberty Union", "Traditionalist Bloc", "Democratic Vanguard"];
-    const rivalName = rivalNames[Math.floor(Math.random() * rivalNames.length)];
+    const ideologies: ('progressive' | 'conservative' | 'centrist')[] = ['progressive', 'conservative', 'centrist'];
+    const aiIdeologies = ideologies.filter(i => i !== request.ideology);
     
-    const [opp1] = await db.insert(parties).values({
-      gameId: game.id,
-      name: rivalName,
-      color: "#dc2626", // Red-600
-      ideologyEconomic: -pVals.eco,
-      ideologySocial: -pVals.soc,
-      baseSupport: 35,
-      currentSeats: 190,
-      isPlayer: false,
-    }).returning();
-
-    // Minor Party
-    const minorNames = ["Green Frontier", "Industrial Solidarity", "Social Reform Party", "Technocratic Alliance"];
-    const minorName = minorNames[Math.floor(Math.random() * minorNames.length)];
-
-    const [opp2] = await db.insert(parties).values({
-      gameId: game.id,
-      name: minorName,
-      color: "#fbbf24", // Amber-400
-      ideologyEconomic: 10,
-      ideologySocial: -20,
-      baseSupport: 15,
-      currentSeats: 50,
-      isPlayer: false,
-    }).returning();
+    const aiParties = [];
+    for (let i = 0; i < aiIdeologies.length; i++) {
+      const idType = aiIdeologies[i];
+      const aiVals = playerIdeologyValues[idType];
+      const [party] = await db.insert(parties).values({
+        gameId: game.id,
+        name: aiVals.name,
+        color: aiVals.color,
+        ideologyEconomic: aiVals.eco,
+        ideologySocial: aiVals.soc,
+        baseSupport: i === 0 ? 35 : 15,
+        currentSeats: i === 0 ? 190 : 50,
+        isPlayer: false,
+      }).returning();
+      aiParties.push(party);
+    }
 
     // 3. Create Default Policies
     const initialPolicies = [

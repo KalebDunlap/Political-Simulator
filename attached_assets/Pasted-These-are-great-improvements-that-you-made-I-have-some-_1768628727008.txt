@@ -1,0 +1,14 @@
+These are great improvements that you made. I have some more to keep improving the game.
+First I want the random party names to match their ideology. For example the liberal party should have names like Labor or Socialist Alliance. Additionally there colors should always be locked in with blue for the conservative party red for the liberal party and yellow for the centrist party. Currently the player is always blue and I don't like that. If the player chooses to place a liberal party then they would be red.
+
+When a general election is held I want a pop-up window to come on the screen showing the results on a bar graph there will be a button at the bottom of the window to dismiss the results. Player one will say "We Won!”, And if the player went into opposition, it will say “We Lost”. If no party reach the majority threshold, it will say “No party of one and out right majority.”
+
+I do not want the computer I am playing against to propose legislation every single turn. They will propose legislation anywhere between every three turns to every six turns. If all the policies already align with their economic or social agenda, then they do not need to propose any at all.
+
+At the bottom of the dashboard page, I want there to be trackers for GDP/Economy, crime, household happiness, employment, and any other indicators you think are important for government to keep track of in society like maybe education. These trackers will be affected by the policy that is set, or the event pop-ups which I will explain next.
+
+I also want event pop-ups. These will pop up in a window with a heading like a newspaper article and a brief paragraph or two description of the event. Some events will have two decisions to choose from and this will affect the polling popularity. Some events randomly occur and only have one decision and can still affect your popularity either positive or negative depending on the event. Generate a large amount of these events, and have them randomly occur every 3 to 6 turns. Once a decision is made the window disappears and it goes into the latest events tracker as a news headline.
+
+In the latest events tracker, I want you to color-code the latest events. If it's a legislation event, and a bill was passed it should be lightly tinted green. If it is legislation that failed, it should be lightly tinted red. If it's the result of the general election, it can stay white. If it's a news headline from a decision window, it can be tinted a light gray.
+
+One final thing. In the policies page, the different sliders have progressive on the left, and conservative on the right. I want you to replace those titles with something relevant to that section. Make it the extreme example since it is one the end of the slider. For example, on the immigration control slider, instead of progressive/left, it could say “completely open borders”. On the right side instead of conservative/right, it could say “no immigration permitted”

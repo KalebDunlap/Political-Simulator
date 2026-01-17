@@ -38,6 +38,16 @@ export default function Policies() {
     const isProposed = policy.proposedValue !== null && policy.proposedValue !== policy.currentValue;
     const displayValue = isProposed ? policy.proposedValue! : policy.currentValue;
 
+    const labels: Record<string, { left: string, right: string }> = {
+      "Tax Rate": { left: "Abolished", right: "Maximum Extraction" },
+      "Public Healthcare": { left: "Fully Private", right: "Universal Public" },
+      "Environmental Regs": { left: "Unregulated", right: "Zero Impact" },
+      "Civil Liberties": { left: "Totalitarian", right: "Absolute Freedom" },
+      "Immigration Control": { left: "Open Borders", right: "Closed Borders" },
+    };
+
+    const label = labels[policy.name] || { left: "Minimum", right: "Maximum" };
+
     return (
       <Card className="border-slate-200 shadow-sm hover:shadow-md transition-shadow">
         <CardContent className="pt-6">
@@ -55,8 +65,8 @@ export default function Policies() {
 
           <div className="space-y-6">
             <div className="flex justify-between text-xs font-bold text-slate-400 uppercase tracking-widest">
-              <span>Progressive/Left</span>
-              <span>Conservative/Right</span>
+              <span>{label.left}</span>
+              <span>{label.right}</span>
             </div>
             
             <Slider
