@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useCreateGame } from "@/hooks/use-game";
 import { Button } from "@/components/ui/button";
@@ -6,17 +6,31 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Loader2, TrendingUp, Shield, Scale } from "lucide-react";
+import { Loader2, TrendingUp, Shield, Scale, Dices } from "lucide-react";
+
+const PARTY_NAMES = [
+  "Progressive Alliance", "National Union", "Democratic Bloc", 
+  "People's Front", "Reform Party", "Liberty Party", 
+  "Solidarity Bloc", "Citizens Action"
+];
 
 export default function StartGame() {
   const [, setLocation] = useLocation();
   const createGame = useCreateGame();
   
   const [formData, setFormData] = useState({
-    playerName: "",
     partyName: "",
     ideology: "centrist" as "progressive" | "conservative" | "centrist",
   });
+
+  const generateRandomName = () => {
+    const name = PARTY_NAMES[Math.floor(Math.random() * PARTY_NAMES.length)];
+    setFormData(prev => ({ ...prev, partyName: name }));
+  };
+
+  useEffect(() => {
+    generateRandomName();
+  }, []);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -77,27 +91,26 @@ export default function StartGame() {
             <form onSubmit={handleSubmit} className="space-y-8">
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="playerName" className="text-xs font-bold uppercase tracking-wider text-slate-500">Party Leader</Label>
-                  <Input 
-                    id="playerName" 
-                    placeholder="e.g. Margaret Thatcher" 
-                    value={formData.playerName}
-                    onChange={(e) => setFormData(prev => ({ ...prev, playerName: e.target.value }))}
-                    required
-                    className="h-12 bg-white border-slate-200 focus:border-primary focus:ring-primary/10 text-lg"
-                  />
-                </div>
-
-                <div className="space-y-2">
                   <Label htmlFor="partyName" className="text-xs font-bold uppercase tracking-wider text-slate-500">Party Name</Label>
-                  <Input 
-                    id="partyName" 
-                    placeholder="e.g. Conservative Party" 
-                    value={formData.partyName}
-                    onChange={(e) => setFormData(prev => ({ ...prev, partyName: e.target.value }))}
-                    required
-                    className="h-12 bg-white border-slate-200 focus:border-primary focus:ring-primary/10 text-lg"
-                  />
+                  <div className="flex gap-2">
+                    <Input 
+                      id="partyName" 
+                      placeholder="e.g. Conservative Party" 
+                      value={formData.partyName}
+                      onChange={(e) => setFormData(prev => ({ ...prev, partyName: e.target.value }))}
+                      required
+                      className="h-12 bg-white border-slate-200 focus:border-primary focus:ring-primary/10 text-lg"
+                    />
+                    <Button 
+                      type="button" 
+                      variant="outline" 
+                      size="icon" 
+                      onClick={generateRandomName}
+                      className="h-12 w-12 border-slate-200"
+                    >
+                      <Dices className="h-5 w-5 text-slate-500" />
+                    </Button>
+                  </div>
                 </div>
 
                 <div className="space-y-3 pt-2">

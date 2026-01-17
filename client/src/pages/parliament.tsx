@@ -89,7 +89,9 @@ export default function Parliament() {
                     <span className="block text-2xl font-serif font-bold text-slate-800">
                       {party.currentSeats}
                     </span>
-                    <span className="text-xs text-slate-400 font-medium">SEATS</span>
+                    <span className="text-xs text-slate-400 font-medium">
+                      {party.currentSeats >= 251 ? "RULING" : "OPPOSITION"}
+                    </span>
                   </div>
                 </CardContent>
               </Card>

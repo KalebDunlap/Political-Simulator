@@ -71,28 +71,27 @@ export function useNextTurn() {
   });
 }
 
-export function useUpdatePolicy() {
+export function useUpdatePartyIdeology() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
   return useMutation({
-    mutationFn: async ({ gameId, policyId, updates }: { gameId: number; policyId: number; updates: UpdatePolicyRequest }) => {
-      const url = buildUrl(api.policies.update.path, { gameId, id: policyId });
+    mutationFn: async ({ gameId, partyId, ideology }: { gameId: number; partyId: number; ideology: { economic: number; social: number } }) => {
+      const url = buildUrl(api.games.updatePartyIdeology.path, { gameId, id: partyId });
       const res = await fetch(url, {
-        method: api.policies.update.method,
+        method: api.games.updatePartyIdeology.method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(updates),
+        body: JSON.stringify(ideology),
       });
 
-      if (!res.ok) throw new Error("Failed to update policy");
-      return api.policies.update.responses[200].parse(await res.json());
+      if (!res.ok) throw new Error("Failed to update ideology");
+      return api.games.updatePartyIdeology.responses[200].parse(await res.json());
     },
     onSuccess: (_, { gameId }) => {
-      // Optimistic update or refetch
       queryClient.invalidateQueries({ queryKey: [api.games.get.path, gameId] });
       toast({
-        title: "Policy Proposed",
-        description: "Your policy change will be voted on in the next legislative session.",
+        title: "Ideology Updated",
+        description: "Your party's political stance has shifted.",
       });
     },
   });
