@@ -71,6 +71,32 @@ export function useNextTurn() {
   });
 }
 
+export function useUpdatePolicy() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  return useMutation({
+    mutationFn: async ({ gameId, policyId, updates }: { gameId: number; policyId: number; updates: UpdatePolicyRequest }) => {
+      const url = buildUrl(api.policies.update.path, { gameId, id: policyId });
+      const res = await fetch(url, {
+        method: api.policies.update.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updates),
+      });
+
+      if (!res.ok) throw new Error("Failed to update policy");
+      return api.policies.update.responses[200].parse(await res.json());
+    },
+    onSuccess: (_, { gameId }) => {
+      queryClient.invalidateQueries({ queryKey: [api.games.get.path, gameId] });
+      toast({
+        title: "Policy Proposed",
+        description: "Your policy change will be voted on in the next legislative session.",
+      });
+    },
+  });
+}
+
 export function useUpdatePartyIdeology() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
