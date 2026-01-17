@@ -88,7 +88,7 @@ export const pollsRelations = relations(polls, ({ one }) => ({
 export const eventsRelations = relations(events, ({ one }) => ({
   game: one(games, {
     fields: [events.gameId],
-    references: [events.id],
+    references: [games.id],
   }),
 }));
 
