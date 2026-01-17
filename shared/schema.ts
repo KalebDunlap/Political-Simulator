@@ -32,11 +32,9 @@ export const policies = pgTable("policies", {
   // 0-100 scale
   currentValue: integer("current_value").notNull().default(50),
   proposedValue: integer("proposed_value"), // If different from current, it's a proposal
+  proposingPartyId: integer("proposing_party_id"), // Track who proposed it
   // Metadata for logic
   type: text("type").notNull(), // 'economic', 'social'
-  // -1 means lower value is "Left", 1 means higher value is "Left" (or whatever convention)
-  // Let's standardize: Higher value = More "Right/Conservative", Lower = More "Left/Progressive"
-  // But strictly: ideologyDirection maps the slider (0-100) to the ideology axis (-100 to 100)
   // publicPreference: The "ideal" value for the general public (can shift)
   publicPreference: integer("public_preference").notNull().default(50),
 });
@@ -90,7 +88,7 @@ export const pollsRelations = relations(polls, ({ one }) => ({
 export const eventsRelations = relations(events, ({ one }) => ({
   game: one(games, {
     fields: [events.gameId],
-    references: [games.id],
+    references: [events.id],
   }),
 }));
 
@@ -109,7 +107,6 @@ export type Poll = typeof polls.$inferSelect;
 export type GameEvent = typeof events.$inferSelect;
 
 export type CreateGameRequest = {
-  playerName: string;
   partyName: string;
   ideology: 'progressive' | 'conservative' | 'centrist';
 };

@@ -37,11 +37,24 @@ export async function registerRoutes(
     res.json(gameState);
   });
 
+  // Update Party Ideology
+  app.patch(api.games.updatePartyIdeology.path, async (req, res) => {
+    try {
+      const partyId = parseInt(req.params.id);
+      const input = api.games.updatePartyIdeology.input.parse(req.body);
+      const party = await storage.updatePartyIdeology(partyId, input.economic, input.social);
+      res.json(party);
+    } catch (err) {
+      res.status(404).json({ message: "Party not found" });
+    }
+  });
+
   // Propose Policy
   app.patch(api.policies.update.path, async (req, res) => {
     try {
       const policyId = parseInt(req.params.id);
       const input = api.policies.update.input.parse(req.body);
+      // For now, assume player is proposing if manually called
       const policy = await storage.updatePolicyProposal(policyId, input.proposedValue);
       res.json(policy);
     } catch (err) {
@@ -63,34 +76,77 @@ export async function registerRoutes(
     const nextTurn = currentTurn + 1;
     const isElectionTurn = nextTurn % 8 === 0;
 
-    // 1. Process Legislation (Policy Changes)
-    const proposedPolicies = policies.filter(p => p.proposedValue !== null && p.proposedValue !== p.currentValue);
-    
-    for (const p of proposedPolicies) {
-      if (p.proposedValue === null) continue;
+    // 1. Process AI Proposals
+    // Each AI party proposes one change
+    const aiParties = parties.filter(p => !p.isPlayer);
+    for (const p of aiParties) {
+      const randomPolicy = policies[Math.floor(Math.random() * policies.length)];
+      // Propose a value that fits their ideology
+      // economic: -100 (left) to 100 (right)
+      // policy: higher = right/conservative
+      let proposal = randomPolicy.currentValue;
+      if (randomPolicy.type === 'economic') {
+        proposal = p.ideologyEconomic > 0 ? Math.min(100, proposal + 10) : Math.max(0, proposal - 10);
+      } else {
+        proposal = p.ideologySocial > 0 ? Math.min(100, proposal + 10) : Math.max(0, proposal - 10);
+      }
       
-      // Simple logic: if in power (which player implicitly is for now), legislation passes
-      // In a real parliament simulation, we'd check seat counts and party ideologies
-      // For MVP: Player can pass whatever they want, but public opinion reacts
-      await storage.updatePolicyValue(p.id, p.proposedValue);
-      await storage.createEvent(gameId, nextTurn, `Legislation passed: ${p.name} changed to ${p.proposedValue}`, 'legislation');
+      if (proposal !== randomPolicy.currentValue) {
+        await storage.updatePolicyProposal(randomPolicy.id, proposal, p.id);
+      }
     }
 
-    // 2. Calculate Public Opinion / Polling
-    // Logic: Compare current policies to public preference + randomness + momentum
-    const totalDiff = policies.reduce((acc, p) => acc + Math.abs(p.currentValue - p.publicPreference), 0);
-    const avgDiff = totalDiff / policies.length; // 0 (Perfect) to 100 (Terrible)
+    // 2. Process Legislation (Voting)
+    // Refetch policies to include AI proposals
+    const allPolicies = await storage.getPolicies(gameId);
+    const activeProposals = allPolicies.filter(p => p.proposedValue !== null && p.proposedValue !== p.currentValue);
+    
+    for (const p of activeProposals) {
+      if (p.proposedValue === null) continue;
+      
+      let yesVotes = 0;
+      let noVotes = 0;
+      
+      for (const party of parties) {
+        // Vote based on ideology alignment
+        const isRightLeaning = p.proposedValue > p.currentValue;
+        let support = false;
+        
+        if (p.type === 'economic') {
+          support = isRightLeaning ? party.ideologyEconomic > 0 : party.ideologyEconomic < 0;
+        } else {
+          support = isRightLeaning ? party.ideologySocial > 0 : party.ideologySocial < 0;
+        }
+        
+        // Proposing party always votes YES
+        if (party.id === p.proposingPartyId) support = true;
+        
+        if (support) yesVotes += party.currentSeats;
+        else noVotes += party.currentSeats;
+      }
+      
+      const proposer = parties.find(party => party.id === p.proposingPartyId);
+      const proposerName = proposer ? proposer.name : "Government";
 
-    // Player popularity logic
-    // Lower diff = Higher popularity
-    // 50 is neutral. If diff is 0, popularity -> 80%. If diff is 50, popularity -> 30%.
-    const playerPopularityTarget = Math.max(10, 80 - avgDiff);
-    
-    // Smooth transition (momentum)
+      if (yesVotes > noVotes) {
+        await storage.updatePolicyValue(p.id, p.proposedValue);
+        await storage.createEvent(gameId, nextTurn, `${proposerName}'s bill passed: ${p.name} changed to ${p.proposedValue} (${yesVotes} vs ${noVotes})`, 'legislation');
+      } else {
+        await storage.updatePolicyValue(p.id, p.currentValue); // Reset proposal
+        await storage.createEvent(gameId, nextTurn, `${proposerName}'s bill failed: ${p.name} remain at ${p.currentValue} (${yesVotes} vs ${noVotes})`, 'legislation');
+      }
+    }
+
+    // 3. Calculate Public Opinion / Polling
+    const currentPolicies = await storage.getPolicies(gameId);
     const playerParty = parties.find(p => p.isPlayer)!;
-    const newSupport = Math.round(playerParty.baseSupport * 0.8 + playerPopularityTarget * 0.2);
     
-    // Distribute remaining support to others proportionally
+    const totalDiff = currentPolicies.reduce((acc, p) => acc + Math.abs(p.currentValue - p.publicPreference), 0);
+    const avgDiff = totalDiff / currentPolicies.length;
+
+    const playerPopularityTarget = Math.max(5, 85 - avgDiff);
+    const newSupport = Math.round(playerParty.baseSupport * 0.7 + playerPopularityTarget * 0.3);
+    
     const otherParties = parties.filter(p => !p.isPlayer);
     const remainingSupport = 100 - newSupport;
     const totalOtherBase = otherParties.reduce((acc, p) => acc + p.baseSupport, 0);
@@ -99,7 +155,6 @@ export async function registerRoutes(
       [playerParty.id]: newSupport
     };
 
-    // Update DB
     await storage.updatePartySupport(playerParty.id, newSupport);
     
     for (const p of otherParties) {
@@ -109,12 +164,10 @@ export async function registerRoutes(
       await storage.updatePartySupport(p.id, pSupport);
     }
 
-    // Save Poll
     await storage.createPoll(gameId, nextTurn, newPollResults);
 
-    // 3. Elections
+    // 4. Elections
     if (isElectionTurn) {
-      // Allocate seats based on poll results (Proportional Representation - simplified)
       const totalSeats = 500;
       let seatsDistributed = 0;
       
@@ -125,20 +178,16 @@ export async function registerRoutes(
         await storage.updatePartySeats(p.id, seats);
       }
       
-      // Give remainder to winner (simple fix)
       if (seatsDistributed < totalSeats) {
-        const winnerId = Object.entries(newPollResults).sort((a, b) => b[1] - a[1])[0][0];
-        const winner = parties.find(p => p.id === parseInt(winnerId))!;
-        await storage.updatePartySeats(winner.id, winner.currentSeats + (totalSeats - seatsDistributed));
+        const sortedParties = [...parties].sort((a, b) => (newPollResults[b.id] || 0) - (newPollResults[a.id] || 0));
+        const winnerId = sortedParties[0].id;
+        await storage.updatePartySeats(winnerId, parties.find(p => p.id === winnerId)!.currentSeats + (totalSeats - seatsDistributed));
       }
 
       await storage.createEvent(gameId, nextTurn, "General Election held!", 'election');
     }
 
-    // 4. Advance Turn
     const updatedGame = await storage.updateGameTurn(gameId, nextTurn);
-    
-    // Return new state
     const newEvents = await storage.getEventsByTurn(gameId, nextTurn);
     
     res.json({

@@ -21,6 +21,7 @@ export interface IStorage {
   getParties(gameId: number): Promise<Party[]>;
   updatePartySeats(id: number, seats: number): Promise<void>;
   updatePartySupport(id: number, support: number): Promise<void>;
+  updatePartyIdeology(id: number, economic: number, social: number): Promise<Party>;
   
   // Events & History
   createPoll(gameId: number, turn: number, results: Record<string, number>): Promise<Poll>;
@@ -46,33 +47,39 @@ export class DatabaseStorage implements IStorage {
       color: "#2563eb", // Blue-600
       ideologyEconomic: pVals.eco,
       ideologySocial: pVals.soc,
-      baseSupport: 35,
-      currentSeats: 0,
+      baseSupport: 40,
+      currentSeats: 260, // Majority
       isPlayer: true,
     }).returning();
 
     // 2. Create AI Parties
-    // Opposition 1 (Main rival)
+    // Main Rival
+    const rivalNames = ["National Citizens Party", "Liberty Union", "Traditionalist Bloc", "Democratic Vanguard"];
+    const rivalName = rivalNames[Math.floor(Math.random() * rivalNames.length)];
+    
     const [opp1] = await db.insert(parties).values({
       gameId: game.id,
-      name: request.ideology === 'progressive' ? "Conservative Union" : "Progressive Alliance",
+      name: rivalName,
       color: "#dc2626", // Red-600
       ideologyEconomic: -pVals.eco,
       ideologySocial: -pVals.soc,
       baseSupport: 35,
-      currentSeats: 0,
+      currentSeats: 190,
       isPlayer: false,
     }).returning();
 
-    // Opposition 2 (Minor third party)
+    // Minor Party
+    const minorNames = ["Green Frontier", "Industrial Solidarity", "Social Reform Party", "Technocratic Alliance"];
+    const minorName = minorNames[Math.floor(Math.random() * minorNames.length)];
+
     const [opp2] = await db.insert(parties).values({
       gameId: game.id,
-      name: "Liberal Democrats", // Generic third party
+      name: minorName,
       color: "#fbbf24", // Amber-400
       ideologyEconomic: 10,
       ideologySocial: -20,
-      baseSupport: 15, // Remaining 15%ish
-      currentSeats: 0,
+      baseSupport: 15,
+      currentSeats: 50,
       isPlayer: false,
     }).returning();
 
@@ -94,7 +101,7 @@ export class DatabaseStorage implements IStorage {
         type: p.type,
         currentValue: p.val,
         proposedValue: p.val,
-        publicPreference: Math.round(50 + (Math.random() * 20 - 10)), // Randomize slightly
+        publicPreference: Math.round(50 + (Math.random() * 20 - 10)),
       }).returning();
       createdPolicies.push(poly);
     }
@@ -102,8 +109,8 @@ export class DatabaseStorage implements IStorage {
     // 4. Initial Poll
     const initialResults = {
       [playerParty.id]: 40,
-      [opp1.id]: 40,
-      [opp2.id]: 20,
+      [opp1.id]: 35,
+      [opp2.id]: 15,
     };
     const [poll] = await db.insert(polls).values({
       gameId: game.id,
@@ -126,7 +133,7 @@ export class DatabaseStorage implements IStorage {
 
     const gameParties = await db.select().from(parties).where(eq(parties.gameId, id));
     const gamePolicies = await db.select().from(policies).where(eq(policies.gameId, id));
-    const gamePolls = await db.select().from(polls).where(eq(polls.gameId, id));
+    const gamePolls = await db.select().from(polls).where(eq(polls.gameId, id)).orderBy(desc(polls.turn));
     const gameEvents = await db.select().from(events).where(eq(events.gameId, id)).orderBy(desc(events.turn));
 
     return {
@@ -150,9 +157,9 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(policies).where(eq(policies.gameId, gameId));
   }
 
-  async updatePolicyProposal(id: number, proposedValue: number): Promise<Policy> {
+  async updatePolicyProposal(id: number, proposedValue: number, partyId?: number): Promise<Policy> {
     const [policy] = await db.update(policies)
-      .set({ proposedValue })
+      .set({ proposedValue, proposingPartyId: partyId })
       .where(eq(policies.id, id))
       .returning();
     return policy;
@@ -160,7 +167,7 @@ export class DatabaseStorage implements IStorage {
 
   async updatePolicyValue(id: number, value: number): Promise<void> {
     await db.update(policies)
-      .set({ currentValue: value, proposedValue: value })
+      .set({ currentValue: value, proposedValue: value, proposingPartyId: null })
       .where(eq(policies.id, id));
   }
 
@@ -178,6 +185,14 @@ export class DatabaseStorage implements IStorage {
     await db.update(parties)
       .set({ baseSupport: support })
       .where(eq(parties.id, id));
+  }
+
+  async updatePartyIdeology(id: number, economic: number, social: number): Promise<Party> {
+    const [party] = await db.update(parties)
+      .set({ ideologyEconomic: economic, ideologySocial: social })
+      .where(eq(parties.id, id))
+      .returning();
+    return party;
   }
 
   async createPoll(gameId: number, turn: number, results: Record<string, number>): Promise<Poll> {

@@ -20,7 +20,6 @@ export const api = {
       method: 'POST' as const,
       path: '/api/games',
       input: z.object({
-        playerName: z.string().min(1),
         partyName: z.string().min(1),
         ideology: z.enum(['progressive', 'conservative', 'centrist']),
       }),
@@ -51,6 +50,18 @@ export const api = {
           game: z.custom<typeof games.$inferSelect>(),
           events: z.array(z.custom<typeof events.$inferSelect>()),
         }),
+        404: errorSchemas.notFound,
+      },
+    },
+    updatePartyIdeology: {
+      method: 'PATCH' as const,
+      path: '/api/games/:gameId/parties/:id/ideology',
+      input: z.object({
+        economic: z.number().min(-100).max(100),
+        social: z.number().min(-100).max(100),
+      }),
+      responses: {
+        200: z.custom<typeof parties.$inferSelect>(),
         404: errorSchemas.notFound,
       },
     },
