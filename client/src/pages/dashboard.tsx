@@ -203,11 +203,14 @@ export default function Dashboard() {
             <CardContent className="p-0">
               <div className="divide-y divide-slate-100 h-[450px] overflow-y-auto">
                 {events.map((event) => {
+                      const isElection = event.type === 'election';
                   let bgColor = "bg-white";
                   if (event.type === 'legislation') {
                     bgColor = event.message.includes("passed") ? "bg-green-50/50" : "bg-red-50/50";
                   } else if (event.type === 'news') {
                     bgColor = "bg-slate-50";
+                  } else if (isElection) {
+                    bgColor = event.message.includes("Won") ? "bg-blue-50/50" : "bg-orange-50/50";
                   }
 
                   return (

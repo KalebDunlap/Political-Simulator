@@ -153,11 +153,11 @@ export async function registerRoutes(
     const newHappiness = Math.min(100, Math.max(0, game.happiness + (healthcare > 60 ? 1 : -1) + (taxRate < 30 ? 1 : -1)));
     const newCrime = Math.min(100, Math.max(0, game.crime + (game.happiness < 40 ? 1 : -1)));
     
-    await db.update(games).set({ 
+    await storage.updateGameIndicators(gameId, { 
       gdp: newGdp, 
       happiness: newHappiness, 
       crime: newCrime 
-    }).where(eq(games.id, gameId));
+    });
 
     const totalDiff = currentPolicies.reduce((acc, p) => acc + Math.abs(p.currentValue - p.publicPreference), 0);
     const avgDiff = totalDiff / currentPolicies.length;
@@ -189,20 +189,32 @@ export async function registerRoutes(
       const totalSeats = 500;
       let seatsDistributed = 0;
       
+      const seatsByParty: Record<number, number> = {};
       for (const p of parties) {
         const support = newPollResults[p.id] || 0;
         const seats = Math.floor((support / 100) * totalSeats);
         seatsDistributed += seats;
-        await storage.updatePartySeats(p.id, seats);
+        seatsByParty[p.id] = seats;
       }
       
+      const sortedParties = [...parties].sort((a, b) => (newPollResults[b.id] || 0) - (newPollResults[a.id] || 0));
       if (seatsDistributed < totalSeats) {
-        const sortedParties = [...parties].sort((a, b) => (newPollResults[b.id] || 0) - (newPollResults[a.id] || 0));
         const winnerId = sortedParties[0].id;
-        await storage.updatePartySeats(winnerId, parties.find(p => p.id === winnerId)!.currentSeats + (totalSeats - seatsDistributed));
+        seatsByParty[winnerId] += (totalSeats - seatsDistributed);
       }
 
-      await storage.createEvent(gameId, nextTurn, "General Election held!", 'election');
+      for (const p of parties) {
+        await storage.updatePartySeats(p.id, seatsByParty[p.id]);
+      }
+
+      const playerWon = seatsByParty[playerParty.id] >= 251;
+      const playerInOpposition = seatsByParty[playerParty.id] < 150; // Simple logic
+      let electionMsg = "General Election held!";
+      if (playerWon) electionMsg = "We Won! The party has secured a majority.";
+      else if (playerInOpposition) electionMsg = "We Lost. The party is now in opposition.";
+      else electionMsg = "No party won an outright majority.";
+
+      await storage.createEvent(gameId, nextTurn, electionMsg, 'election');
     }
 
     const updatedGame = await storage.updateGameTurn(gameId, nextTurn);

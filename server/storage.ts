@@ -22,6 +22,7 @@ export interface IStorage {
   updatePartySeats(id: number, seats: number): Promise<void>;
   updatePartySupport(id: number, support: number): Promise<void>;
   updatePartyIdeology(id: number, economic: number, social: number): Promise<Party>;
+  updateGameIndicators(id: number, indicators: { gdp: number, happiness: number, crime: number }): Promise<void>;
   
   // Events & History
   createPoll(gameId: number, turn: number, results: Record<string, number>): Promise<Poll>;
@@ -103,11 +104,13 @@ export class DatabaseStorage implements IStorage {
     }
 
     // 4. Initial Poll
-    const initialResults = {
+    const initialResults: Record<string, number> = {
       [playerParty.id]: 40,
-      [opp1.id]: 35,
-      [opp2.id]: 15,
     };
+    aiParties.forEach((p, i) => {
+      initialResults[p.id] = i === 0 ? 35 : 15;
+    });
+
     const [poll] = await db.insert(polls).values({
       gameId: game.id,
       turn: 1,
@@ -116,7 +119,7 @@ export class DatabaseStorage implements IStorage {
 
     return {
       game,
-      parties: [playerParty, opp1, opp2],
+      parties: [playerParty, ...aiParties],
       policies: createdPolicies,
       polls: [poll],
       events: [],
@@ -212,6 +215,12 @@ export class DatabaseStorage implements IStorage {
 
   async getEventsByTurn(gameId: number, turn: number): Promise<GameEvent[]> {
     return await db.select().from(events).where(and(eq(events.gameId, gameId), eq(events.turn, turn)));
+  }
+
+  async updateGameIndicators(id: number, indicators: { gdp: number, happiness: number, crime: number }): Promise<void> {
+    await db.update(games)
+      .set(indicators)
+      .where(eq(games.id, id));
   }
 }
 
