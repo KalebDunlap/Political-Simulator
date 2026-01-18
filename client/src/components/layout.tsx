@@ -11,6 +11,8 @@ import {
   Wallet
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 
 interface LayoutProps {
   children: ReactNode;
@@ -30,6 +32,17 @@ export function Layout({ children, gameId, turn, onNextTurn, isProcessingTurn }:
     { href: `/game/${gameId}/polls`, label: "Polls", icon: BarChart3 },
     { href: `/game/${gameId}/budget`, label: "Budget", icon: Wallet },
   ];
+
+  const { mutate: deleteGame } = useMutation({
+    mutationFn: async () => {
+      await apiRequest("DELETE", `/api/games/${gameId}`);
+    },
+    onSuccess: () => {
+      setLocation("/");
+    }
+  });
+
+  const locationValue = location;
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col md:flex-row">
@@ -66,12 +79,13 @@ export function Layout({ children, gameId, turn, onNextTurn, isProcessingTurn }:
         </nav>
 
         <div className="p-4 border-t border-slate-800">
-          <Link href="/">
-            <div className="flex items-center gap-3 px-4 py-3 text-slate-400 hover:text-red-400 transition-colors cursor-pointer">
-              <LogOut className="w-5 h-5" />
-              <span className="font-medium">Exit Game</span>
-            </div>
-          </Link>
+          <div 
+            onClick={() => deleteGame()}
+            className="flex items-center gap-3 px-4 py-3 text-slate-400 hover:text-red-400 transition-colors cursor-pointer"
+          >
+            <LogOut className="w-5 h-5" />
+            <span className="font-medium">Exit Game</span>
+          </div>
         </div>
       </aside>
 

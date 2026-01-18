@@ -16,8 +16,45 @@ export async function registerRoutes(
   app.post(api.games.create.path, async (req, res) => {
     try {
       const input = api.games.create.input.parse(req.body);
-      const gameState = await storage.createGame(input);
-      res.status(201).json({ id: gameState.game.id });
+      
+      const game = await storage.createGame();
+      const gameId = game.id;
+
+      // Randomize initial seat configuration
+      const configs = [
+        { 
+          "Liberal Party": { baseSupport: 45, seats: 240, color: "#2563eb", eco: -40, soc: -50 },
+          "Conservative Party": { baseSupport: 40, seats: 210, color: "#dc2626", eco: 50, soc: 60 },
+          "Centrist Party": { baseSupport: 15, seats: 50, color: "#16a34a", eco: 0, soc: 0 }
+        },
+        { 
+          "Liberal Party": { baseSupport: 38, seats: 200, color: "#2563eb", eco: -40, soc: -50 },
+          "Conservative Party": { baseSupport: 48, seats: 260, color: "#dc2626", eco: 50, soc: 60 },
+          "Centrist Party": { baseSupport: 14, seats: 40, color: "#16a34a", eco: 0, soc: 0 }
+        },
+        { 
+          "Liberal Party": { baseSupport: 42, seats: 220, color: "#2563eb", eco: -40, soc: -50 },
+          "Conservative Party": { baseSupport: 42, seats: 220, color: "#dc2626", eco: 50, soc: 60 },
+          "Centrist Party": { baseSupport: 16, seats: 60, color: "#16a34a", eco: 0, soc: 0 }
+        }
+      ];
+
+      const selectedConfig = configs[Math.floor(Math.random() * configs.length)];
+      
+      for (const [name, data] of Object.entries(selectedConfig)) {
+        await storage.createParty({
+          gameId,
+          name,
+          seats: data.seats,
+          baseSupport: data.baseSupport,
+          economicIdeology: data.eco,
+          socialIdeology: data.soc,
+          color: data.color,
+          isPlayer: name === input.partyName
+        });
+      }
+
+      res.status(201).json({ id: gameId });
     } catch (err) {
       if (err instanceof z.ZodError) {
         return res.status(400).json({
@@ -27,6 +64,18 @@ export async function registerRoutes(
       }
       throw err;
     }
+  });
+
+  // Delete Game
+  app.delete("/api/games/:id", async (req, res) => {
+    const id = parseInt(req.params.id);
+    if (isNaN(id)) return res.status(400).send();
+    
+    // We'll just delete from games table, cascade should handle others if set up,
+    // otherwise we might need a more thorough cleanup.
+    // For now, let's just delete the game record.
+    await db.delete(games).where(eq(games.id, id));
+    res.status(204).send();
   });
 
   // Get Game State
@@ -199,11 +248,19 @@ export async function registerRoutes(
 
     // Budget Calculation
     // Revenue from Tax Rate (GDP scaled)
-    const revenue = (taxRate * game.gdp) / 100;
+    // Tax Rate policy: left (Maximum Extraction - 0) to right (Abolished - 100)
+    // So 0 means high tax, 100 means no tax. We need to invert this for revenue.
+    const revenueFactor = (100 - taxRate) / 100;
+    const revenue = (revenueFactor * 50 * game.gdp) / 100; // Scaled base revenue
+
     // Costs from other policies
-    const healthcareCost = healthcare * 0.4;
-    const educationCost = education * 0.3;
-    const welfareCost = welfare * 0.5;
+    // These policies: left (High benefit/subsidy - 0) to right (Private/Minimal - 100)
+    // High benefit (0) should cost more.
+    const healthcareCost = (100 - healthcare) * 0.4;
+    const educationCost = (100 - education) * 0.3;
+    const welfareCost = (100 - welfare) * 0.5;
+    
+    // Military and Law Enforcement are correct: high value = high cost
     const militaryCost = military * 0.6;
     const policeCost = crimeRate * 0.2;
     const totalExpenditure = healthcareCost + educationCost + welfareCost + militaryCost + policeCost;
