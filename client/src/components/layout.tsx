@@ -7,7 +7,8 @@ import {
   Landmark, 
   BarChart3, 
   ChevronRight,
-  LogOut
+  LogOut,
+  Wallet
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -27,6 +28,7 @@ export function Layout({ children, gameId, turn, onNextTurn, isProcessingTurn }:
     { href: `/game/${gameId}/policies`, label: "Policies", icon: Scale },
     { href: `/game/${gameId}/parliament`, label: "Parliament", icon: Landmark },
     { href: `/game/${gameId}/polls`, label: "Polls", icon: BarChart3 },
+    { href: `/game/${gameId}/budget`, label: "Budget", icon: Wallet },
   ];
 
   return (

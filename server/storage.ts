@@ -22,7 +22,7 @@ export interface IStorage {
   updatePartySeats(id: number, seats: number): Promise<void>;
   updatePartySupport(id: number, support: number): Promise<void>;
   updatePartyIdeology(id: number, economic: number, social: number): Promise<Party>;
-  updateGameIndicators(id: number, indicators: { gdp: number, happiness: number, crime: number, employment: number, education: number }): Promise<void>;
+  updateGameIndicators(id: number, indicators: { gdp: number, happiness: number, crime: number, employment: number, education: number, budgetSurplus?: number }): Promise<void>;
   
   // Events & History
   createPoll(gameId: number, turn: number, results: Record<string, number>): Promise<Poll>;
@@ -222,7 +222,7 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(events).where(and(eq(events.gameId, gameId), eq(events.turn, turn)));
   }
 
-  async updateGameIndicators(id: number, indicators: { gdp: number, happiness: number, crime: number, employment: number, education: number }): Promise<void> {
+  async updateGameIndicators(id: number, indicators: { gdp: number, happiness: number, crime: number, employment: number, education: number, budgetSurplus?: number }): Promise<void> {
     await db.update(games)
       .set(indicators)
       .where(eq(games.id, id));

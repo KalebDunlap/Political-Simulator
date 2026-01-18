@@ -44,12 +44,12 @@ export default function Policies() {
       "Public Healthcare": { left: "Universal Public", right: "Fully Private" },
       "Environmental Regs": { left: "Zero Impact", right: "Unregulated" },
       "Civil Liberties": { left: "Absolute Freedom", right: "Totalitarian" },
-      "Immigration Control": { left: "Closed Borders", right: "Open Borders" },
+      "Immigration Control": { left: "Open Borders", right: "Closed Borders" },
       "Welfare": { left: "Universal Basic Income", right: "No Social Safety Net" },
       "Law Enforcement": { left: "Abolished/Reformed", right: "Police State" },
       "Gay Rights": { left: "Full Equality", right: "Criminalized" },
       "Education Subsidies": { left: "Free Education", right: "Fully Private" },
-      "Military Strength": { left: "Global Superpower", right: "Pacifist/Disarmed" },
+      "Military Strength": { left: "Pacifist/Disarmed", right: "Global Superpower" },
     };
 
     const label = labels[policy.name] || { left: "Minimum", right: "Maximum" };

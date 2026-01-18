@@ -28,7 +28,7 @@ export default function Polls() {
   const { game, parties, polls } = data;
 
   // Prepare full history chart data
-  const chartData = polls.map(poll => {
+  const chartData = [...polls].sort((a, b) => a.turn - b.turn).map(poll => {
     const results = poll.results as Record<string, number>;
     return {
       turn: poll.turn,

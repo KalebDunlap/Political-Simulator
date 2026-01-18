@@ -14,6 +14,7 @@ export const games = pgTable("games", {
   happiness: integer("happiness").notNull().default(60),
   employment: integer("employment").notNull().default(95),
   education: integer("education").notNull().default(70),
+  budgetSurplus: integer("budget_surplus").notNull().default(0), // In billions or relative units
   pendingDecision: jsonb("pending_decision"), // { title, message, options: [{text, effects}] }
 });
 

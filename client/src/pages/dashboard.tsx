@@ -82,12 +82,13 @@ export default function Dashboard() {
 
   const handleDecision = async (optionId: number) => {
     await apiRequest("POST", `/api/games/${gameId}/decision`, { optionId });
-    queryClient.invalidateQueries({ queryKey: [api.games.get.path, gameId] });
+    queryClient.invalidateQueries({ queryKey: [`/api/games/${gameId}`] });
   };
 
   const indicators = [
     { label: "GDP/Economy", value: `${game.gdp}%`, icon: BarChart3, color: "text-blue-600" },
     { label: "Happiness", value: `${game.happiness}%`, icon: Heart, color: "text-red-600" },
+    { label: "Budget", value: `${game.budgetSurplus >= 0 ? "+" : ""}${game.budgetSurplus}B`, icon: Wallet, color: game.budgetSurplus >= 0 ? "text-green-600" : "text-red-600" },
     { label: "Employment", value: `${game.employment}%`, icon: Briefcase, color: "text-green-600" },
     { label: "Crime Rate", value: `${game.crime}%`, icon: ShieldAlert, color: "text-orange-600" },
     { label: "Education", value: `${game.education}%`, icon: GraduationCap, color: "text-purple-600" },

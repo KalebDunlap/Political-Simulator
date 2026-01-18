@@ -9,6 +9,7 @@ import Dashboard from "@/pages/dashboard";
 import Policies from "@/pages/policies";
 import Parliament from "@/pages/parliament";
 import Polls from "@/pages/polls";
+import Budget from "@/pages/budget";
 
 function Router() {
   return (
@@ -18,6 +19,7 @@ function Router() {
       <Route path="/game/:id/policies" component={Policies} />
       <Route path="/game/:id/parliament" component={Parliament} />
       <Route path="/game/:id/polls" component={Polls} />
+      <Route path="/game/:id/budget" component={Budget} />
       <Route component={NotFound} />
     </Switch>
   );

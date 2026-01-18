@@ -197,8 +197,22 @@ export async function registerRoutes(
     const military = currentPolicies.find(p => p.name === "Military Strength")?.currentValue ?? 50;
     const crimeRate = currentPolicies.find(p => p.name === "Law Enforcement")?.currentValue ?? 50;
 
+    // Budget Calculation
+    // Revenue from Tax Rate (GDP scaled)
+    const revenue = (taxRate * game.gdp) / 100;
+    // Costs from other policies
+    const healthcareCost = healthcare * 0.4;
+    const educationCost = education * 0.3;
+    const welfareCost = welfare * 0.5;
+    const militaryCost = military * 0.6;
+    const policeCost = crimeRate * 0.2;
+    const totalExpenditure = healthcareCost + educationCost + welfareCost + militaryCost + policeCost;
+    const budgetSurplus = Math.round(revenue - totalExpenditure);
+
     // Update Indicators with stronger effects
-    const newGdp = Math.min(100, Math.max(0, game.gdp + (taxRate < 35 ? 2 : -2) + (military > 60 ? 1 : 0)));
+    // If budget is in deep deficit, it hurts GDP
+    const deficitPenalty = budgetSurplus < -20 ? -3 : 0;
+    const newGdp = Math.min(100, Math.max(0, game.gdp + (taxRate < 35 ? 2 : -2) + (military > 60 ? 1 : 0) + deficitPenalty));
     const newHappiness = Math.min(100, Math.max(0, game.happiness + (healthcare > 60 ? 2 : -2) + (welfare > 60 ? 2 : -2) + (taxRate < 25 ? 2 : -1)));
     const newCrime = Math.min(100, Math.max(0, game.crime + (crimeRate > 60 ? -3 : 2) + (game.happiness < 40 ? 2 : -1)));
     const newEmployment = Math.min(100, Math.max(0, game.employment + (newGdp > 60 ? 1 : -1) - (taxRate > 70 ? 2 : 0)));
@@ -209,13 +223,16 @@ export async function registerRoutes(
       happiness: newHappiness, 
       crime: newCrime,
       employment: newEmployment,
-      education: newEducation
+      education: newEducation,
+      budgetSurplus
     });
 
     const totalDiff = currentPolicies.reduce((acc, p) => acc + Math.abs(p.currentValue - p.publicPreference), 0);
     const avgDiff = totalDiff / currentPolicies.length;
 
-    const playerPopularityTarget = Math.max(5, 85 - avgDiff);
+    // Happiness effect on popularity
+    const happinessModifier = (game.happiness - 50) / 5; // e.g., 60 happiness = +2 popularity
+    const playerPopularityTarget = Math.max(5, Math.min(95, 85 - avgDiff + happinessModifier));
     const newSupport = Math.round(playerParty.baseSupport * 0.7 + playerPopularityTarget * 0.3);
     
     const otherParties = parties.filter(p => !p.isPlayer);
