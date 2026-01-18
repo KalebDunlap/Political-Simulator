@@ -234,8 +234,13 @@ export async function registerRoutes(
 
     // 3. Calculate Public Opinion / Polling
     const currentPolicies = await storage.getPolicies(gameId);
-    const playerParty = parties.find(p => p.isPlayer)!;
+    const partiesList = await storage.getParties(gameId);
+    const playerParty = partiesList.find(p => p.isPlayer);
     
+    if (!playerParty) {
+      console.error("Player party not found for game", gameId);
+      return res.status(500).json({ message: "Player party not found" });
+    }
     // Policy Effects on Indicators
     const taxRate = currentPolicies.find(p => p.name === "Tax Rate")?.currentValue ?? 30;
     const healthcare = currentPolicies.find(p => p.name === "Public Healthcare")?.currentValue ?? 50;
@@ -291,7 +296,7 @@ export async function registerRoutes(
     const playerPopularityTarget = Math.max(5, Math.min(95, 85 - avgDiff + happinessModifier));
     const newSupport = Math.round(playerParty.baseSupport * 0.7 + playerPopularityTarget * 0.3);
     
-    const otherParties = parties.filter(p => !p.isPlayer);
+    const otherParties = partiesList.filter(p => !p.isPlayer);
     const remainingSupport = 100 - newSupport;
     const totalOtherBase = otherParties.reduce((acc, p) => acc + p.baseSupport, 0);
 
@@ -316,20 +321,20 @@ export async function registerRoutes(
       let seatsDistributed = 0;
       
       const seatsByParty: Record<number, number> = {};
-      for (const p of parties) {
+      for (const p of partiesList) {
         const support = newPollResults[p.id] || 0;
         const seats = Math.floor((support / 100) * totalSeats);
         seatsDistributed += seats;
         seatsByParty[p.id] = seats;
       }
       
-      const sortedParties = [...parties].sort((a, b) => (newPollResults[b.id] || 0) - (newPollResults[a.id] || 0));
+      const sortedParties = [...partiesList].sort((a, b) => (newPollResults[b.id] || 0) - (newPollResults[a.id] || 0));
       if (seatsDistributed < totalSeats) {
         const winnerId = sortedParties[0].id;
         seatsByParty[winnerId] += (totalSeats - seatsDistributed);
       }
 
-      for (const p of parties) {
+      for (const p of partiesList) {
         await storage.updatePartySeats(p.id, seatsByParty[p.id]);
       }
 
@@ -357,11 +362,11 @@ export async function registerRoutes(
     const gameId = parseInt(req.params.id);
     const { optionId } = req.body;
     const gameState = await storage.getGame(gameId);
-    if (!gameState || !gameState.game.pendingDecision) return res.status(404).send();
+    if (!gameState || !gameState.game.pendingDecision) return res.status(404).json({ message: "Game or decision not found" });
 
     const decision = gameState.game.pendingDecision as any;
     const option = decision.options.find((o: any) => o.id === optionId);
-    if (!option) return res.status(400).send();
+    if (!option) return res.status(400).json({ message: "Option not found" });
 
     const { gdp, happiness, crime, employment, education } = gameState.game;
     await storage.updateGameIndicators(gameId, {
