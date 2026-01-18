@@ -33,6 +33,7 @@ export function Layout({ children, gameId, turn, onNextTurn, isProcessingTurn }:
     { href: `/game/${gameId}/budget`, label: "Budget", icon: Wallet },
   ];
 
+  const [, setLocation] = useLocation();
   const { mutate: deleteGame } = useMutation({
     mutationFn: async () => {
       await apiRequest("DELETE", `/api/games/${gameId}`);

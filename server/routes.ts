@@ -4,8 +4,8 @@ import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
 import { db } from "./db";
-import { games } from "@shared/schema";
-import { eq } from "drizzle-orm";
+import { games, parties } from "@shared/schema";
+import { eq, and, desc } from "drizzle-orm";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -16,9 +16,11 @@ export async function registerRoutes(
   app.post(api.games.create.path, async (req, res) => {
     try {
       const input = api.games.create.input.parse(req.body);
+      const gameState = await storage.createGame(input);
       
-      const game = await storage.createGame();
-      const gameId = game.id;
+      const gameId = gameState.game.id;
+      // Remove default parties created by storage.createGame to replace with randomized ones
+      await db.delete(parties).where(eq(parties.gameId, gameId));
 
       // Randomize initial seat configuration
       const configs = [
@@ -45,11 +47,11 @@ export async function registerRoutes(
         await storage.createParty({
           gameId,
           name,
-          seats: data.seats,
-          baseSupport: data.baseSupport,
-          economicIdeology: data.eco,
-          socialIdeology: data.soc,
           color: data.color,
+          ideologyEconomic: data.eco,
+          ideologySocial: data.soc,
+          baseSupport: data.baseSupport,
+          currentSeats: data.seats,
           isPlayer: name === input.partyName
         });
       }
@@ -71,9 +73,6 @@ export async function registerRoutes(
     const id = parseInt(req.params.id);
     if (isNaN(id)) return res.status(400).send();
     
-    // We'll just delete from games table, cascade should handle others if set up,
-    // otherwise we might need a more thorough cleanup.
-    // For now, let's just delete the game record.
     await db.delete(games).where(eq(games.id, id));
     res.status(204).send();
   });
