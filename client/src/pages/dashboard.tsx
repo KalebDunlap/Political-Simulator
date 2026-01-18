@@ -17,7 +17,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { queryClient } from "@/lib/queryClient";
 import { 
   Users, TrendingUp, Vote, AlertCircle, Calendar, Plus, Minus,
-  BarChart3, ShieldAlert, Heart, Briefcase, GraduationCap
+  BarChart3, ShieldAlert, Heart, Briefcase, GraduationCap, Wallet
 } from "lucide-react";
 import {
   LineChart,
@@ -28,6 +28,7 @@ import {
   Tooltip,
   ResponsiveContainer
 } from "recharts";
+import { type ReactNode } from "react";
 
 export default function Dashboard() {
   const [, params] = useRoute("/game/:id");
