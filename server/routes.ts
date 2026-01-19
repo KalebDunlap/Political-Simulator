@@ -307,11 +307,15 @@ export async function registerRoutes(
     const gameId = parseInt(req.params.id);
     const { optionId } = req.body;
     const gameState = await storage.getGame(gameId);
-    if (!gameState || !gameState.game.pendingDecision) return res.status(404).send();
+    if (!gameState || !gameState.game.pendingDecision) {
+      return res.status(404).json({ message: "No pending decision" });
+    }
 
     const decision = gameState.game.pendingDecision as any;
     const option = decision.options.find((o: any) => o.id === optionId);
-    if (!option) return res.status(400).send();
+    if (!option) {
+      return res.status(400).json({ message: "Invalid option" });
+    }
 
     const { gdp, happiness, crime, employment, education } = gameState.game;
     await storage.updateGameIndicators(gameId, {
