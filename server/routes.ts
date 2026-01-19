@@ -56,6 +56,15 @@ export async function registerRoutes(
         });
       }
 
+      // Initial Poll using the actual IDs of created parties
+      const createdParties = await storage.getParties(gameId);
+      const initialResults: Record<string, number> = {};
+      createdParties.forEach(p => {
+        initialResults[p.id] = selectedConfig[p.name as keyof typeof selectedConfig].baseSupport;
+      });
+
+      await storage.createPoll(gameId, 1, initialResults);
+
       res.status(201).json({ id: gameId });
     } catch (err) {
       if (err instanceof z.ZodError) {
@@ -235,7 +244,7 @@ export async function registerRoutes(
     // 3. Calculate Public Opinion / Polling
     const currentPolicies = await storage.getPolicies(gameId);
     const partiesList = await storage.getParties(gameId);
-    const playerParty = partiesList.find(p => p.isPlayer);
+    const playerParty = partiesList.find(p => p.isPlayer || p.name === "Liberal Party" || p.name === "Progressive Alliance" || p.name === "National Union" || p.name === "Democratic Bloc");
     
     if (!playerParty) {
       console.error("Player party not found for game", gameId);
