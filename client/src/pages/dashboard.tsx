@@ -106,25 +106,6 @@ export default function Dashboard() {
       onNextTurn={() => nextTurn.mutate(gameId)}
       isProcessingTurn={nextTurn.isPending}
     >
-      {game.pendingDecision && (
-        <Dialog open={true}>
-          <DialogContent className="sm:max-w-[425px]">
-            <DialogHeader>
-              <DialogTitle className="font-serif text-2xl">{(game.pendingDecision as any).title}</DialogTitle>
-              <DialogDescription className="pt-4 text-slate-700 leading-relaxed">
-                {(game.pendingDecision as any).message}
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter className="flex-col sm:flex-col gap-2 pt-6">
-              {(game.pendingDecision as any).options.map((opt: any) => (
-                <Button key={opt.id} className="w-full justify-start text-left h-auto py-3 px-4" variant="outline" onClick={() => handleDecision(opt.id)}>
-                  {opt.text}
-                </Button>
-              ))}
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      )}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <Card className="p-6 bg-white border-slate-100 shadow-sm rounded-xl">
           <div className="flex justify-between items-start mb-4">
