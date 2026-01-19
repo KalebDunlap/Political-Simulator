@@ -304,37 +304,45 @@ export async function registerRoutes(
 
   // Handle Decision
   app.post("/api/games/:id/decision", async (req, res) => {
-    const gameId = parseInt(req.params.id);
-    const { optionId } = req.body;
-    const gameState = await storage.getGame(gameId);
-    if (!gameState || !gameState.game.pendingDecision) {
-      return res.status(404).json({ message: "No pending decision" });
+    try {
+      const gameId = parseInt(req.params.id);
+      const { optionId } = req.body;
+      const gameState = await storage.getGame(gameId);
+      if (!gameState || !gameState.game.pendingDecision) {
+        return res.status(404).json({ message: "No pending decision" });
+      }
+
+      const decision = gameState.game.pendingDecision as any;
+      // Ensure we find the option by ID correctly
+      const option = decision.options.find((o: any) => o.id === optionId);
+      
+      if (!option) {
+        return res.status(400).json({ message: "Invalid option" });
+      }
+
+      const { gdp, happiness, crime, employment, education } = gameState.game;
+      await storage.updateGameIndicators(gameId, {
+        gdp: Math.min(100, Math.max(0, gdp + (option.effects.gdp || 0))),
+        happiness: Math.min(100, Math.max(0, happiness + (option.effects.happiness || 0))),
+        crime: Math.min(100, Math.max(0, crime + (option.effects.crime || 0))),
+        employment: Math.min(100, Math.max(0, employment + (option.effects.employment || 0))),
+        education: Math.min(100, Math.max(0, education + (option.effects.education || 0)))
+      });
+
+      if (option.effects.support) {
+        const p = gameState.parties.find(party => party.isPlayer);
+        if (p) await storage.updatePartySupport(p.id, Math.min(100, Math.max(0, p.baseSupport + option.effects.support)));
+      }
+
+      // Explicitly clear the decision in the database
+      await db.update(games).set({ pendingDecision: null }).where(eq(games.id, gameId));
+      await storage.createEvent(gameId, gameState.game.currentTurn, `DECISION: ${decision.title} - ${option.text}`, 'news');
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Route error:", error);
+      res.status(500).json({ message: "Internal server error" });
     }
-
-    const decision = gameState.game.pendingDecision as any;
-    const option = decision.options.find((o: any) => o.id === optionId);
-    if (!option) {
-      return res.status(400).json({ message: "Invalid option" });
-    }
-
-    const { gdp, happiness, crime, employment, education } = gameState.game;
-    await storage.updateGameIndicators(gameId, {
-      gdp: Math.min(100, Math.max(0, gdp + (option.effects.gdp || 0))),
-      happiness: Math.min(100, Math.max(0, happiness + (option.effects.happiness || 0))),
-      crime: Math.min(100, Math.max(0, crime + (option.effects.crime || 0))),
-      employment: Math.min(100, Math.max(0, employment + (option.effects.employment || 0))),
-      education: Math.min(100, Math.max(0, education + (option.effects.education || 0)))
-    });
-
-    if (option.effects.support) {
-      const p = gameState.parties.find(party => party.isPlayer);
-      if (p) await storage.updatePartySupport(p.id, Math.min(100, Math.max(0, p.baseSupport + option.effects.support)));
-    }
-
-    await db.update(games).set({ pendingDecision: null }).where(eq(games.id, gameId));
-    await storage.createEvent(gameId, gameState.game.currentTurn, `DECISION: ${decision.title} - ${option.text}`, 'news');
-
-    res.json({ success: true });
   });
 
   return httpServer;

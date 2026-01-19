@@ -83,8 +83,11 @@ export default function Dashboard() {
 
   const handleDecision = async (optionId: number) => {
     try {
-      await apiRequest("POST", `/api/games/${gameId}/decision`, { optionId });
-      queryClient.invalidateQueries({ queryKey: [`/api/games/${gameId}`] });
+      const response = await apiRequest("POST", `/api/games/${gameId}/decision`, { optionId });
+      if (response) {
+        // Clear locally if needed, but invalidation is safer
+        await queryClient.invalidateQueries({ queryKey: [`/api/games/${gameId}`] });
+      }
     } catch (error) {
       console.error("Decision failed", error);
     }
@@ -99,6 +102,8 @@ export default function Dashboard() {
     { label: "Education", value: `${game.education}%`, icon: GraduationCap, color: "text-purple-600" },
   ];
 
+  const decision = game.pendingDecision as any;
+
   return (
     <Layout 
       gameId={gameId} 
@@ -106,17 +111,17 @@ export default function Dashboard() {
       onNextTurn={() => nextTurn.mutate(gameId)}
       isProcessingTurn={nextTurn.isPending}
     >
-      {game.pendingDecision && (
+      {decision && (
         <Dialog open={true}>
           <DialogContent className="sm:max-w-[425px]">
             <DialogHeader>
-              <DialogTitle className="font-serif text-2xl">{(game.pendingDecision as any).title}</DialogTitle>
+              <DialogTitle className="font-serif text-2xl">{decision.title}</DialogTitle>
               <DialogDescription className="pt-4 text-slate-700 leading-relaxed">
-                {(game.pendingDecision as any).message}
+                {decision.message}
               </DialogDescription>
             </DialogHeader>
             <DialogFooter className="flex-col sm:flex-col gap-2 pt-6">
-              {(game.pendingDecision as any).options.map((opt: any) => (
+              {decision.options.map((opt: any) => (
                 <Button key={opt.id} className="w-full justify-start text-left h-auto py-3 px-4" variant="outline" onClick={() => handleDecision(opt.id)}>
                   {opt.text}
                 </Button>
