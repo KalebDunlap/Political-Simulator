@@ -199,13 +199,19 @@ export async function registerRoutes(
 
     // Budget Calculation
     // Revenue from Tax Rate (GDP scaled)
-    const revenue = (taxRate * game.gdp) / 100;
+    // Inverse relationship: High taxRate (close to 0 on slider) should mean high revenue
+    // Slider: 0 = Max Taxes, 100 = Abolished
+    const taxRevenueFactor = (100 - taxRate) / 100;
+    const revenue = (taxRevenueFactor * game.gdp * 2); // Multiplier for better numbers
+    
     // Costs from other policies
-    const healthcareCost = healthcare * 0.4;
-    const educationCost = education * 0.3;
-    const welfareCost = welfare * 0.5;
-    const militaryCost = military * 0.6;
-    const policeCost = crimeRate * 0.2;
+    // Inverse relationship: High value (right on slider) means low cost/private
+    // healthcare: 0 = Universal, 100 = Private
+    const healthcareCost = (100 - healthcare) * 0.4;
+    const educationCost = (100 - education) * 0.3;
+    const welfareCost = (100 - welfare) * 0.5;
+    const militaryCost = military * 0.6; // This one was correct
+    const policeCost = crimeRate * 0.2; // This one was correct
     const totalExpenditure = healthcareCost + educationCost + welfareCost + militaryCost + policeCost;
     const budgetSurplus = Math.round(revenue - totalExpenditure);
 

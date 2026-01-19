@@ -34,7 +34,7 @@ export class DatabaseStorage implements IStorage {
   async createGame(request: CreateGameRequest): Promise<FullGameState> {
     const [game] = await db.insert(games).values({
       gdp: 100,
-      crime: 50,
+      crime: 20,
       happiness: 60,
       employment: 95,
       education: 70,
@@ -48,14 +48,37 @@ export class DatabaseStorage implements IStorage {
     };
     const pVals = playerIdeologyValues[request.ideology];
 
+    // Randomized seats logic
+    const totalSeats = 500;
+    // We want Conservative + Liberal (Progressive) to make up a majority.
+    // Let's define the ranges.
+    const majorPartiesBase = 440; // Combined major parties
+    const minorPartiesBase = 60;  // Minor party (Centrist if not chosen)
+    
+    // Randomize slightly (+/- 20)
+    const seatShift = Math.floor(Math.random() * 41) - 20;
+    const majorSeatsTotal = majorPartiesBase + seatShift;
+    const minorSeats = totalSeats - majorSeatsTotal;
+    
+    // Split major seats between Progressive and Conservative
+    const progShare = 0.45 + (Math.random() * 0.1); // 45% - 55%
+    const progSeats = Math.round(majorSeatsTotal * progShare);
+    const consSeats = majorSeatsTotal - progSeats;
+
+    const seatMap = {
+      progressive: progSeats,
+      conservative: consSeats,
+      centrist: minorSeats
+    };
+
     const [playerParty] = await db.insert(parties).values({
       gameId: game.id,
       name: request.partyName || pVals.name,
       color: pVals.color,
       ideologyEconomic: pVals.eco,
       ideologySocial: pVals.soc,
-      baseSupport: 40,
-      currentSeats: 260,
+      baseSupport: request.ideology === 'centrist' ? 15 : (request.ideology === 'progressive' ? 40 : 35),
+      currentSeats: seatMap[request.ideology],
       isPlayer: true,
     }).returning();
 
@@ -73,8 +96,8 @@ export class DatabaseStorage implements IStorage {
         color: aiVals.color,
         ideologyEconomic: aiVals.eco,
         ideologySocial: aiVals.soc,
-        baseSupport: i === 0 ? 35 : 15,
-        currentSeats: i === 0 ? 190 : 50,
+        baseSupport: idType === 'centrist' ? 15 : (idType === 'progressive' ? 40 : 35),
+        currentSeats: seatMap[idType],
         isPlayer: false,
       }).returning();
       aiParties.push(party);

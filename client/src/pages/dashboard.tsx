@@ -82,8 +82,12 @@ export default function Dashboard() {
   };
 
   const handleDecision = async (optionId: number) => {
-    await apiRequest("POST", `/api/games/${gameId}/decision`, { optionId });
-    queryClient.invalidateQueries({ queryKey: [`/api/games/${gameId}`] });
+    try {
+      await apiRequest("POST", `/api/games/${gameId}/decision`, { optionId });
+      queryClient.invalidateQueries({ queryKey: [`/api/games/${gameId}`] });
+    } catch (error) {
+      console.error("Decision failed", error);
+    }
   };
 
   const indicators = [

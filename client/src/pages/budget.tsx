@@ -21,7 +21,9 @@ export default function Budget() {
   const taxRate = policies.find(p => p.name === "Tax Rate")?.currentValue ?? 0;
   
   // Calculate specific costs (same as server-side for consistency)
-  const revenue = (taxRate * game.gdp) / 100;
+  const taxRevenueFactor = (100 - taxRate) / 100;
+  const revenue = (taxRevenueFactor * game.gdp * 2);
+  
   const healthcare = policies.find(p => p.name === "Public Healthcare")?.currentValue ?? 0;
   const education = policies.find(p => p.name === "Education Subsidies")?.currentValue ?? 0;
   const welfare = policies.find(p => p.name === "Welfare")?.currentValue ?? 0;
@@ -29,9 +31,9 @@ export default function Budget() {
   const lawEnforcement = policies.find(p => p.name === "Law Enforcement")?.currentValue ?? 0;
 
   const expenses = [
-    { label: "Public Healthcare", value: Math.round(healthcare * 0.4), color: "text-red-500" },
-    { label: "Education", value: Math.round(education * 0.3), color: "text-purple-500" },
-    { label: "Welfare", value: Math.round(welfare * 0.5), color: "text-blue-500" },
+    { label: "Public Healthcare", value: Math.round((100 - healthcare) * 0.4), color: "text-red-500" },
+    { label: "Education", value: Math.round((100 - education) * 0.3), color: "text-purple-500" },
+    { label: "Welfare", value: Math.round((100 - welfare) * 0.5), color: "text-blue-500" },
     { label: "Military", value: Math.round(military * 0.6), color: "text-slate-500" },
     { label: "Law Enforcement", value: Math.round(lawEnforcement * 0.2), color: "text-orange-500" },
   ];
