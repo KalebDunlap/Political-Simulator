@@ -1,4 +1,4 @@
-import { Link, useLocation } from "wouter";
+import { useRoute } from "wouter";
 import { useGame, useNextTurn, useUpdatePartyIdeology } from "@/hooks/use-game";
 import { Layout } from "@/components/layout";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
@@ -31,8 +31,8 @@ import {
 import { type ReactNode } from "react";
 
 export default function Dashboard() {
-  const [location, setLocation] = useLocation();
-  const gameId = Number(location.split("/").pop());
+  const [, params] = useRoute("/game/:id");
+  const gameId = Number(params?.id);
   
   const { data, isLoading } = useGame(gameId);
   const nextTurn = useNextTurn();
@@ -82,12 +82,8 @@ export default function Dashboard() {
   };
 
   const handleDecision = async (optionId: number) => {
-    try {
-      await apiRequest("POST", `/api/games/${gameId}/decision`, { optionId });
-      queryClient.invalidateQueries({ queryKey: [`/api/games/${gameId}`] });
-    } catch (error) {
-      console.error("Decision error:", error);
-    }
+    await apiRequest("POST", `/api/games/${gameId}/decision`, { optionId });
+    queryClient.invalidateQueries({ queryKey: [`/api/games/${gameId}`] });
   };
 
   const indicators = [

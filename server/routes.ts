@@ -4,8 +4,8 @@ import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
 import { db } from "./db";
-import { games, parties } from "@shared/schema";
-import { eq, and, desc } from "drizzle-orm";
+import { games } from "@shared/schema";
+import { eq } from "drizzle-orm";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -17,55 +17,7 @@ export async function registerRoutes(
     try {
       const input = api.games.create.input.parse(req.body);
       const gameState = await storage.createGame(input);
-      
-      const gameId = gameState.game.id;
-      // Remove default parties created by storage.createGame to replace with randomized ones
-      await db.delete(parties).where(eq(parties.gameId, gameId));
-
-      // Randomize initial seat configuration
-      const configs = [
-        { 
-          "Liberal Party": { baseSupport: 45, seats: 240, color: "#2563eb", eco: -40, soc: -50 },
-          "Conservative Party": { baseSupport: 40, seats: 210, color: "#dc2626", eco: 50, soc: 60 },
-          "Centrist Party": { baseSupport: 15, seats: 50, color: "#16a34a", eco: 0, soc: 0 }
-        },
-        { 
-          "Liberal Party": { baseSupport: 38, seats: 200, color: "#2563eb", eco: -40, soc: -50 },
-          "Conservative Party": { baseSupport: 48, seats: 260, color: "#dc2626", eco: 50, soc: 60 },
-          "Centrist Party": { baseSupport: 14, seats: 40, color: "#16a34a", eco: 0, soc: 0 }
-        },
-        { 
-          "Liberal Party": { baseSupport: 42, seats: 220, color: "#2563eb", eco: -40, soc: -50 },
-          "Conservative Party": { baseSupport: 42, seats: 220, color: "#dc2626", eco: 50, soc: 60 },
-          "Centrist Party": { baseSupport: 16, seats: 60, color: "#16a34a", eco: 0, soc: 0 }
-        }
-      ];
-
-      const selectedConfig = configs[Math.floor(Math.random() * configs.length)];
-      
-      for (const [name, data] of Object.entries(selectedConfig)) {
-        await storage.createParty({
-          gameId,
-          name,
-          color: data.color,
-          ideologyEconomic: data.eco,
-          ideologySocial: data.soc,
-          baseSupport: data.baseSupport,
-          currentSeats: data.seats,
-          isPlayer: name === input.partyName
-        });
-      }
-
-      // Initial Poll using the actual IDs of created parties
-      const createdParties = await storage.getParties(gameId);
-      const initialResults: Record<string, number> = {};
-      createdParties.forEach(p => {
-        initialResults[p.id] = selectedConfig[p.name as keyof typeof selectedConfig].baseSupport;
-      });
-
-      await storage.createPoll(gameId, 1, initialResults);
-
-      res.status(201).json({ id: gameId });
+      res.status(201).json({ id: gameState.game.id });
     } catch (err) {
       if (err instanceof z.ZodError) {
         return res.status(400).json({
@@ -75,15 +27,6 @@ export async function registerRoutes(
       }
       throw err;
     }
-  });
-
-  // Delete Game
-  app.delete("/api/games/:id", async (req, res) => {
-    const id = parseInt(req.params.id);
-    if (isNaN(id)) return res.status(400).send();
-    
-    await db.delete(games).where(eq(games.id, id));
-    res.status(204).send();
   });
 
   // Get Game State
@@ -243,13 +186,8 @@ export async function registerRoutes(
 
     // 3. Calculate Public Opinion / Polling
     const currentPolicies = await storage.getPolicies(gameId);
-    const partiesList = await storage.getParties(gameId);
-    const playerParty = partiesList.find(p => p.isPlayer || p.name === "Liberal Party" || p.name === "Progressive Alliance" || p.name === "National Union" || p.name === "Democratic Bloc");
+    const playerParty = parties.find(p => p.isPlayer)!;
     
-    if (!playerParty) {
-      console.error("Player party not found for game", gameId);
-      return res.status(500).json({ message: "Player party not found" });
-    }
     // Policy Effects on Indicators
     const taxRate = currentPolicies.find(p => p.name === "Tax Rate")?.currentValue ?? 30;
     const healthcare = currentPolicies.find(p => p.name === "Public Healthcare")?.currentValue ?? 50;
@@ -261,19 +199,11 @@ export async function registerRoutes(
 
     // Budget Calculation
     // Revenue from Tax Rate (GDP scaled)
-    // Tax Rate policy: left (Maximum Extraction - 0) to right (Abolished - 100)
-    // So 0 means high tax, 100 means no tax. We need to invert this for revenue.
-    const revenueFactor = (100 - taxRate) / 100;
-    const revenue = (revenueFactor * 50 * game.gdp) / 100; // Scaled base revenue
-
+    const revenue = (taxRate * game.gdp) / 100;
     // Costs from other policies
-    // These policies: left (High benefit/subsidy - 0) to right (Private/Minimal - 100)
-    // High benefit (0) should cost more.
-    const healthcareCost = (100 - healthcare) * 0.4;
-    const educationCost = (100 - education) * 0.3;
-    const welfareCost = (100 - welfare) * 0.5;
-    
-    // Military and Law Enforcement are correct: high value = high cost
+    const healthcareCost = healthcare * 0.4;
+    const educationCost = education * 0.3;
+    const welfareCost = welfare * 0.5;
     const militaryCost = military * 0.6;
     const policeCost = crimeRate * 0.2;
     const totalExpenditure = healthcareCost + educationCost + welfareCost + militaryCost + policeCost;
@@ -305,7 +235,7 @@ export async function registerRoutes(
     const playerPopularityTarget = Math.max(5, Math.min(95, 85 - avgDiff + happinessModifier));
     const newSupport = Math.round(playerParty.baseSupport * 0.7 + playerPopularityTarget * 0.3);
     
-    const otherParties = partiesList.filter(p => !p.isPlayer);
+    const otherParties = parties.filter(p => !p.isPlayer);
     const remainingSupport = 100 - newSupport;
     const totalOtherBase = otherParties.reduce((acc, p) => acc + p.baseSupport, 0);
 
@@ -330,20 +260,20 @@ export async function registerRoutes(
       let seatsDistributed = 0;
       
       const seatsByParty: Record<number, number> = {};
-      for (const p of partiesList) {
+      for (const p of parties) {
         const support = newPollResults[p.id] || 0;
         const seats = Math.floor((support / 100) * totalSeats);
         seatsDistributed += seats;
         seatsByParty[p.id] = seats;
       }
       
-      const sortedParties = [...partiesList].sort((a, b) => (newPollResults[b.id] || 0) - (newPollResults[a.id] || 0));
+      const sortedParties = [...parties].sort((a, b) => (newPollResults[b.id] || 0) - (newPollResults[a.id] || 0));
       if (seatsDistributed < totalSeats) {
         const winnerId = sortedParties[0].id;
         seatsByParty[winnerId] += (totalSeats - seatsDistributed);
       }
 
-      for (const p of partiesList) {
+      for (const p of parties) {
         await storage.updatePartySeats(p.id, seatsByParty[p.id]);
       }
 
@@ -371,11 +301,11 @@ export async function registerRoutes(
     const gameId = parseInt(req.params.id);
     const { optionId } = req.body;
     const gameState = await storage.getGame(gameId);
-    if (!gameState || !gameState.game.pendingDecision) return res.status(404).json({ message: "Game or decision not found" });
+    if (!gameState || !gameState.game.pendingDecision) return res.status(404).send();
 
     const decision = gameState.game.pendingDecision as any;
     const option = decision.options.find((o: any) => o.id === optionId);
-    if (!option) return res.status(400).json({ message: "Option not found" });
+    if (!option) return res.status(400).send();
 
     const { gdp, happiness, crime, employment, education } = gameState.game;
     await storage.updateGameIndicators(gameId, {

@@ -10,7 +10,7 @@ export const games = pgTable("games", {
   currentTurn: integer("current_turn").notNull().default(1),
   isGameOver: boolean("is_game_over").notNull().default(false),
   gdp: integer("gdp").notNull().default(100),
-  crime: integer("crime").notNull().default(20),
+  crime: integer("crime").notNull().default(50),
   happiness: integer("happiness").notNull().default(60),
   employment: integer("employment").notNull().default(95),
   education: integer("education").notNull().default(70),
