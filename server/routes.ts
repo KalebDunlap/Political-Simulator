@@ -111,8 +111,8 @@ export async function registerRoutes(
       }
     }
 
-    // Random Pop-up Events
-    const isEventTurn = game.currentTurn % Math.floor(Math.random() * 3 + 3) === 0;
+    // Random Pop-up Events disabled
+    const isEventTurn = false; // game.currentTurn % Math.floor(Math.random() * 3 + 3) === 0;
     if (isEventTurn && !game.pendingDecision) {
       const randomEvents = [
         {
