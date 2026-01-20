@@ -155,15 +155,19 @@ export async function registerRoutes(
       let noVotes = 0;
       
       for (const party of parties) {
-        // Vote based on ideology alignment
-        const isRightLeaning = p.proposedValue > p.currentValue;
-        let support = false;
+        // Calculate party's ideal policy position based on ideology
+        // Ideology scale: -100 (far left) to +100 (far right)
+        // Policy slider: 0 (left/public) to 100 (right/private)
+        // Mapping: ideology -100 → slider 0, ideology 0 → slider 50, ideology +100 → slider 100
+        const ideology = p.type === 'economic' ? party.ideologyEconomic : party.ideologySocial;
+        const idealPosition = (ideology + 100) / 2; // Maps -100→0, 0→50, 100→100
         
-        if (p.type === 'economic') {
-          support = isRightLeaning ? party.ideologyEconomic > 0 : party.ideologyEconomic < 0;
-        } else {
-          support = isRightLeaning ? party.ideologySocial > 0 : party.ideologySocial < 0;
-        }
+        // Vote YES if the proposed value is closer to (or same distance from) the party's ideal position
+        const currentDistance = Math.abs(p.currentValue - idealPosition);
+        const proposedDistance = Math.abs(p.proposedValue - idealPosition);
+        
+        // Support if proposed is closer to ideal, or if party is the proposer
+        let support = proposedDistance < currentDistance;
         
         // Proposing party always votes YES
         if (party.id === p.proposingPartyId) support = true;
