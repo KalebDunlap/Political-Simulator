@@ -314,9 +314,12 @@ export async function registerRoutes(
     // MASSIVE momentum effect - rapid changes cause huge polling swings
     const momentumEffect = overallMomentum * 3; // -30 to +30 swing possible per turn!
     
+    // Add significant turn-by-turn randomness (plus or minus 3 to 8 points)
+    const randomSwing = (Math.random() * 5 + 3) * (Math.random() > 0.5 ? 1 : -1);
+    
     // Calculate target support based primarily on performance
     // Performance score directly translates: 0 happiness = 10% support, 100 happiness = 90% support
-    const rawSupport = 10 + (performanceScore * 0.8) + momentumEffect + policyAlignmentBonus;
+    const rawSupport = 10 + (performanceScore * 0.8) + momentumEffect + policyAlignmentBonus + randomSwing;
     
     // Less blending = more responsive (20% previous, 80% new calculation)
     const targetSupport = Math.max(5, Math.min(95, rawSupport));
@@ -324,17 +327,23 @@ export async function registerRoutes(
     const newSupport = Math.round(previousSupport * 0.2 + targetSupport * 0.8);
     
     const otherParties = parties.filter(p => !p.isPlayer);
-    const remainingSupport = 100 - newSupport;
-    const totalOtherBase = otherParties.reduce((acc, p) => acc + p.baseSupport, 0);
-
+    let remainingSupport = 100 - newSupport;
+    
     const newPollResults: Record<string, number> = {
       [playerParty.id]: newSupport
     };
 
     await storage.updatePartySupport(playerParty.id, newSupport);
     
-    for (const p of otherParties) {
-      const share = p.baseSupport / (totalOtherBase || 1);
+    // Add randomness to other parties too
+    const otherBaseWeights = otherParties.map(p => ({
+      id: p.id,
+      weight: p.baseSupport + (Math.random() * 10 - 5)
+    }));
+    const totalWeight = otherBaseWeights.reduce((acc, p) => acc + Math.max(1, p.weight), 0);
+
+    for (const p of otherBaseWeights) {
+      const share = Math.max(1, p.weight) / (totalWeight || 1);
       const pSupport = Math.round(remainingSupport * share);
       newPollResults[p.id] = pSupport;
       await storage.updatePartySupport(p.id, pSupport);
