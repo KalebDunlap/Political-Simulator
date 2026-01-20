@@ -27,14 +27,13 @@ export default function Polls() {
 
   const { game, parties, polls } = data;
 
-  // Prepare full history chart data
+  // Prepare full history chart data - use party IDs to avoid duplicate name issues
   const chartData = [...polls].sort((a, b) => a.turn - b.turn).map(poll => {
     const results = poll.results as Record<string, number>;
     return {
       turn: poll.turn,
       ...Object.entries(results).reduce((acc, [partyId, score]) => {
-        const party = parties.find(p => p.id === Number(partyId));
-        if (party) acc[party.name] = score;
+        acc[`party_${partyId}`] = score;
         return acc;
       }, {} as Record<string, number>)
     };
@@ -85,7 +84,8 @@ export default function Polls() {
                   <Line
                     key={party.id}
                     type="monotone"
-                    dataKey={party.name}
+                    dataKey={`party_${party.id}`}
+                    name={party.name}
                     stroke={party.color}
                     strokeWidth={3}
                     dot={{ r: 3 }}

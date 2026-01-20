@@ -62,8 +62,7 @@ export default function Dashboard() {
     return {
       turn: poll.turn,
       ...Object.entries(results).reduce((acc, [partyId, score]) => {
-        const party = parties.find(p => p.id === Number(partyId));
-        if (party) acc[party.name] = score;
+        acc[`party_${partyId}`] = score;
         return acc;
       }, {} as Record<string, number>)
     };
@@ -186,7 +185,8 @@ export default function Dashboard() {
                     <Line
                       key={party.id}
                       type="monotone"
-                      dataKey={party.name}
+                      dataKey={`party_${party.id}`}
+                      name={party.name}
                       stroke={party.color}
                       strokeWidth={3}
                       dot={false}
