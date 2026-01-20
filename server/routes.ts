@@ -368,14 +368,19 @@ export async function registerRoutes(
         seatsByParty[p.id] = seats;
       }
       
-      const sortedParties = [...parties].sort((a, b) => (newPollResults[b.id] || 0) - (newPollResults[a.id] || 0));
-      if (seatsDistributed < totalSeats) {
+      // Filter out parties that no longer exist in the current game instance if any
+      const currentPartyIds = parties.map(p => p.id);
+      const sortedParties = parties
+        .filter(p => newPollResults[p.id] !== undefined)
+        .sort((a, b) => (newPollResults[b.id] || 0) - (newPollResults[a.id] || 0));
+
+      if (seatsDistributed < totalSeats && sortedParties.length > 0) {
         const winnerId = sortedParties[0].id;
         seatsByParty[winnerId] += (totalSeats - seatsDistributed);
       }
 
       for (const p of parties) {
-        await storage.updatePartySeats(p.id, seatsByParty[p.id]);
+        await storage.updatePartySeats(p.id, seatsByParty[p.id] || 0);
       }
 
       const playerWon = seatsByParty[playerParty.id] >= 251;

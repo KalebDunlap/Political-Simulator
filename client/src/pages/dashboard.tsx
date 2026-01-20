@@ -57,7 +57,7 @@ export default function Dashboard() {
   const playerParty = parties.find(p => p.isPlayer);
   const rulingParty = parties.reduce((prev, current) => (prev.currentSeats > current.currentSeats) ? prev : current);
   
-  const chartData = [...polls].reverse().slice(-10).map(poll => {
+  const chartData = [...polls].sort((a, b) => a.turn - b.turn).slice(-10).map(poll => {
     const results = poll.results as Record<string, number>;
     return {
       turn: poll.turn,
