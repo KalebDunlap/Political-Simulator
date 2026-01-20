@@ -214,7 +214,7 @@ export async function registerRoutes(
     const totalExpenditure = healthcareCost + educationCost + welfareCost + militaryCost + policeCost;
     const budgetSurplus = Math.round(revenue - totalExpenditure);
 
-    // ===== NEW STAT SYSTEM WITH PROPER INTERDEPENDENCIES =====
+    // ===== STAT SYSTEM WITH STRONG EFFECTS FOR EXTREME POLICIES =====
     
     // Store previous values for momentum calculation
     const prevGdp = game.gdp;
@@ -222,48 +222,51 @@ export async function registerRoutes(
     const prevCrime = game.crime;
     const prevEducation = game.education;
     
+    // Helper: Extreme policy multiplier - effects are MUCH stronger at 0 or 100
+    const extremeMultiplier = (value: number) => {
+      const distFromCenter = Math.abs(value - 50);
+      return 1 + (distFromCenter / 50) * 1.5; // 1x at center, 2.5x at extremes
+    };
+    
     // 1. EDUCATION STAT (affected by education policy and budget)
     // Low slider (free public education) = BETTER education
-    const educationPolicyEffect = (100 - educationPolicy) / 25 - 2; // -2 to +2 based on funding
-    const budgetEducationBonus = budgetSurplus > 0 ? Math.min(budgetSurplus / 20, 1) : Math.max(budgetSurplus / 30, -1.5);
+    // Extreme: No education funding (100) should devastate education
+    const educationPolicyEffect = ((100 - educationPolicy) / 20 - 2.5) * extremeMultiplier(educationPolicy); // -5 to +5 at extremes
+    const budgetEducationBonus = budgetSurplus > 0 ? Math.min(budgetSurplus / 15, 2) : Math.max(budgetSurplus / 20, -3);
     const newEducation = Math.min(100, Math.max(0, 
       game.education + educationPolicyEffect + budgetEducationBonus
     ));
     
     // 2. EMPLOYMENT (affected by GDP, education, welfare balance, military)
-    const gdpEmploymentEffect = (game.gdp - 50) / 20; // -2.5 to +2.5
-    const educationEmploymentEffect = (newEducation - 50) / 30; // use updated education value
-    // Moderate welfare is best - too high discourages work, too low creates poverty
-    // Low welfare value = generous welfare = slight work disincentive
-    // High welfare value = no welfare = poverty trap, crime
-    const welfareEmploymentEffect = welfare < 30 ? -0.3 : (welfare > 70 ? -0.5 : 0.2);
-    const militaryJobsEffect = military / 100; // military creates some jobs
-    // Low taxes (high slider value) encourage business hiring
-    const taxEmploymentEffect = (taxRate - 50) / 40; // high slider = low taxes = more hiring
+    const gdpEmploymentEffect = (game.gdp - 50) / 12; // -4.2 to +4.2
+    const educationEmploymentEffect = (newEducation - 50) / 20; // stronger effect
+    // Moderate welfare is best
+    const welfareEmploymentEffect = welfare < 30 ? -1 : (welfare > 70 ? -1.5 : 0.5);
+    const militaryJobsEffect = military / 50; // military creates jobs
+    // Max taxes (slider 0) crushes business hiring
+    const taxEmploymentEffect = ((taxRate - 50) / 20) * extremeMultiplier(taxRate); // -5 to +5 at extremes
     const newEmployment = Math.min(100, Math.max(0,
       game.employment + gdpEmploymentEffect + educationEmploymentEffect + welfareEmploymentEffect + militaryJobsEffect + taxEmploymentEffect
     ));
     
     // 3. GDP (affected by employment, education, taxes, environment)
-    const employmentGdpEffect = (newEmployment - 50) / 15; // -3.3 to +3.3
-    const educationGdpEffect = (newEducation - 50) / 25; // productivity boost
-    // Lower taxes (high slider) boost business short-term
-    const taxGdpEffect = (taxRate - 50) / 30; // high slider = low taxes = GDP boost
-    // Strict environmental regs slightly hurt GDP but are sustainable
-    const envGdpEffect = (environment - 50) / 50; // minimal effect
-    const deficitPenalty = budgetSurplus < -30 ? (budgetSurplus + 30) / 30 : 0; // debt crisis hurts
+    const employmentGdpEffect = (newEmployment - 50) / 10; // -5 to +5
+    const educationGdpEffect = (newEducation - 50) / 15; // stronger productivity boost
+    // MAX TAXES (slider 0) should CRUSH GDP - extreme effect
+    const taxGdpEffect = ((taxRate - 50) / 15) * extremeMultiplier(taxRate); // -8 to +8 at extremes
+    const envGdpEffect = (environment - 50) / 40;
+    const deficitPenalty = budgetSurplus < -30 ? (budgetSurplus + 30) / 15 : 0; // stronger debt crisis
     const newGdp = Math.min(100, Math.max(0,
       game.gdp + employmentGdpEffect + educationGdpEffect + taxGdpEffect + envGdpEffect + deficitPenalty
     ));
     
-    // 4. CRIME (affected by law enforcement, employment, welfare, happiness proxy)
-    // High law enforcement (high slider) = LESS crime
-    const policeEffect = (lawEnforcement - 50) / 15; // positive = reduces crime
-    const unemploymentCrimeEffect = (50 - newEmployment) / 20; // unemployment breeds crime
+    // 4. CRIME (affected by law enforcement, employment, welfare)
+    // NO POLICE (slider 0) should cause crime to SKYROCKET
+    const policeEffect = ((lawEnforcement - 50) / 8) * extremeMultiplier(lawEnforcement); // -12 to +12 at extremes
+    const unemploymentCrimeEffect = (50 - newEmployment) / 10; // stronger unemployment crime link
     // Good welfare (low slider) reduces desperation crime
-    const welfareCrimeEffect = (50 - welfare) / 30; // low welfare value = generous = reduces crime
-    // Proxy for unhappiness driving crime
-    const economicStressCrime = (50 - newGdp) / 40;
+    const welfareCrimeEffect = (50 - welfare) / 15; // stronger effect
+    const economicStressCrime = (50 - newGdp) / 20; // stronger GDP-crime link
     const newCrime = Math.min(100, Math.max(0,
       game.crime - policeEffect + unemploymentCrimeEffect - welfareCrimeEffect + economicStressCrime
     ));
@@ -290,7 +293,7 @@ export async function registerRoutes(
       budgetSurplus
     });
 
-    // ===== POLLING SYSTEM WITH STRONG STAT IMPACT =====
+    // ===== POLLING SYSTEM WITH MASSIVE SWINGS (up to 30% per turn) =====
     
     // Calculate momentum (are things getting better or worse?)
     const gdpMomentum = newGdp - prevGdp;
@@ -299,26 +302,26 @@ export async function registerRoutes(
     const educationMomentum = newEducation - prevEducation;
     const overallMomentum = (gdpMomentum + employmentMomentum + crimeMomentum + educationMomentum) / 4;
     
-    // Policy alignment with public preference (secondary factor now)
+    // Policy alignment with public preference
     const totalDiff = currentPolicies.reduce((acc, p) => acc + Math.abs(p.currentValue - p.publicPreference), 0);
     const avgDiff = totalDiff / currentPolicies.length;
-    const policyAlignmentBonus = (30 - avgDiff) / 3; // -10 to +10 based on alignment
+    const policyAlignmentBonus = (30 - avgDiff) / 2; // -15 to +15 based on alignment
     
-    // MAIN POLLING CALCULATION
+    // MAIN POLLING CALCULATION - designed for up to 30% swings
     // Base performance score from happiness (our derived composite stat)
     const performanceScore = newHappiness; // 0-100 based on all stats
     
-    // Strong momentum effect - things improving = big boost, declining = big penalty
-    const momentumEffect = overallMomentum * 2; // -10 to +10 swing possible per turn
+    // MASSIVE momentum effect - rapid changes cause huge polling swings
+    const momentumEffect = overallMomentum * 3; // -30 to +30 swing possible per turn!
     
     // Calculate target support based primarily on performance
-    // Start from base of 35%, can swing wildly based on performance
-    const rawSupport = 35 + (performanceScore - 50) * 0.8 + momentumEffect + policyAlignmentBonus;
+    // Performance score directly translates: 0 happiness = 10% support, 100 happiness = 90% support
+    const rawSupport = 10 + (performanceScore * 0.8) + momentumEffect + policyAlignmentBonus;
     
-    // Blend with previous actual support for some stability (40% previous, 60% new calculation)
+    // Less blending = more responsive (20% previous, 80% new calculation)
     const targetSupport = Math.max(5, Math.min(95, rawSupport));
-    const previousSupport = playerParty.baseSupport; // baseSupport is updated each turn with current polling
-    const newSupport = Math.round(previousSupport * 0.4 + targetSupport * 0.6);
+    const previousSupport = playerParty.baseSupport;
+    const newSupport = Math.round(previousSupport * 0.2 + targetSupport * 0.8);
     
     const otherParties = parties.filter(p => !p.isPlayer);
     const remainingSupport = 100 - newSupport;
