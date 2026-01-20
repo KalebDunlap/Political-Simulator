@@ -11,6 +11,7 @@ import {
   Wallet
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { apiRequest } from "@/lib/queryClient";
 
 interface LayoutProps {
   children: ReactNode;
@@ -21,7 +22,12 @@ interface LayoutProps {
 }
 
 export function Layout({ children, gameId, turn, onNextTurn, isProcessingTurn }: LayoutProps) {
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
+
+  const handleExitGame = async () => {
+    await apiRequest("DELETE", `/api/games/${gameId}`);
+    setLocation("/");
+  };
 
   const navItems = [
     { href: `/game/${gameId}`, label: "Dashboard", icon: LayoutDashboard },
@@ -66,12 +72,14 @@ export function Layout({ children, gameId, turn, onNextTurn, isProcessingTurn }:
         </nav>
 
         <div className="p-4 border-t border-slate-800">
-          <Link href="/">
-            <div className="flex items-center gap-3 px-4 py-3 text-slate-400 hover:text-red-400 transition-colors cursor-pointer">
-              <LogOut className="w-5 h-5" />
-              <span className="font-medium">Exit Game</span>
-            </div>
-          </Link>
+          <div 
+            onClick={handleExitGame}
+            className="flex items-center gap-3 px-4 py-3 text-slate-400 hover:text-red-400 transition-colors cursor-pointer"
+            data-testid="button-exit-game"
+          >
+            <LogOut className="w-5 h-5" />
+            <span className="font-medium">Exit Game</span>
+          </div>
         </div>
       </aside>
 

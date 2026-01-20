@@ -10,6 +10,7 @@ export interface IStorage {
   // Game Management
   createGame(request: CreateGameRequest): Promise<FullGameState>;
   getGame(id: number): Promise<FullGameState | undefined>;
+  deleteGame(id: number): Promise<void>;
   updateGameTurn(id: number, turn: number): Promise<Game>;
   
   // Policies
@@ -178,6 +179,15 @@ export class DatabaseStorage implements IStorage {
       .where(eq(games.id, id))
       .returning();
     return game;
+  }
+
+  async deleteGame(id: number): Promise<void> {
+    // Delete all related data first (foreign key constraints)
+    await db.delete(events).where(eq(events.gameId, id));
+    await db.delete(polls).where(eq(polls.gameId, id));
+    await db.delete(policies).where(eq(policies.gameId, id));
+    await db.delete(parties).where(eq(parties.gameId, id));
+    await db.delete(games).where(eq(games.id, id));
   }
 
   async getPolicies(gameId: number): Promise<Policy[]> {

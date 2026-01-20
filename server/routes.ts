@@ -302,6 +302,15 @@ export async function registerRoutes(
     });
   });
 
+  // Delete Game
+  app.delete("/api/games/:id", async (req, res) => {
+    const gameId = parseInt(req.params.id);
+    if (isNaN(gameId)) return res.status(400).json({ message: "Invalid ID" });
+    
+    await storage.deleteGame(gameId);
+    res.json({ success: true });
+  });
+
   // Handle Decision
   app.post("/api/games/:id/decision", async (req, res) => {
     const gameId = parseInt(req.params.id);
